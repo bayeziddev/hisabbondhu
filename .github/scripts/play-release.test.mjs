@@ -11,13 +11,14 @@ const live = { name: '1.0.0', versionCodes: ['20'], status: 'completed' };
 const tested = { name: '1.1.0', versionCodes: ['35'], status: 'completed', releaseNotes: [] };
 const notesMarkdown = readFileSync(new URL('../../docs/play-store/release-notes.md', import.meta.url), 'utf8');
 
-function google({ internal = [tested], production = [live], fail } = {}) {
+function google({ internal = [tested], production = [live], fail, busy, times = Infinity } = {}) {
   const calls = [];
   const fetchFn = async (url, init) => {
     const { pathname, search } = new URL(url);
     const name = `${init.method} ${pathname.split('/').slice(-1)[0]}${search}`;
     calls.push({ name, body: init.body });
     if (fail && name.includes(fail)) return new Response(JSON.stringify({ error: { message: 'refused' } }), { status: 403 });
+    if (busy && name.includes(busy) && times-- > 0) return new Response('{"error":{"message":"unavailable"}}', { status: 503 });
     let out = {};
     if (pathname === '/token') out = { access_token: 't' };
     else if (name === 'POST edits') out = { id: 'E1' };
@@ -27,7 +28,7 @@ function google({ internal = [tested], production = [live], fail } = {}) {
   };
   return { calls, fetchFn, names: () => calls.map((c) => c.name) };
 }
-const go = (g, options) => run({ serviceAccount, version: '1.1.0', notesMarkdown, ...options }, g.fetchFn, () => {});
+const go = (g, options) => run({ serviceAccount, version: '1.1.0', notesMarkdown, ...options }, g.fetchFn, () => {}, async () => {});
 
 test('check changes nothing: no upload, no track update, no commit, edit deleted', async () => {
   const g = google();
@@ -81,4 +82,18 @@ test('release notes and key file are checked', () => {
   assert.throws(() => releaseNotes(`# 2.0.0\n<en-US>\n${'x'.repeat(501)}\n</en-US>`, '2.0.0'), /501/);
   assert.throws(() => parseServiceAccount(''), /missing/);
   assert.throws(() => parseServiceAccount('{"installed":{}}'), /not a service account/);
+});
+
+test('a busy Google (503) is tried again, but a commit or upload never is', async () => {
+  const g = google({ busy: 'GET tracks', times: 2 });
+  await go(g, { mode: 'check' });
+  assert.equal(g.names().filter((n) => n === 'GET tracks').length, 3);
+  const down = google({ busy: 'GET tracks' });
+  await assert.rejects(go(down, { mode: 'check' }), /HTTP 503/);
+  assert.equal(down.names().filter((n) => n === 'GET tracks').length, 4);
+  for (const step of ['commit', 'bundles']) {
+    const once = google({ busy: step });
+    await assert.rejects(go(once, { mode: 'internal', aab: Buffer.from('aab') }), /HTTP 503/);
+    assert.equal(once.names().filter((n) => n.includes(step)).length, 1);
+  }
 });

@@ -54,7 +54,7 @@ export function productionReleases(current, candidate, percent) {
   return [{ ...release, status: 'inProgress', userFraction: percent / 100 }, ...live];
 }
 
-export async function run({ mode, serviceAccount, version, aab, notesMarkdown, percent = 20, confirm }, fetchFn = fetch, log = console.log) {
+export async function run({ mode, serviceAccount, version, aab, notesMarkdown, percent = 20, confirm }, fetchFn = fetch, log = console.log, wait = (ms) => new Promise((done) => { setTimeout(done, ms); })) {
   if (!['check', 'internal', 'production'].includes(mode)) throw new Error(`Unknown mode "${mode}".`);
   if (mode === 'production' && confirm !== 'PUBLISH') throw new Error('Production needs PUBLISH typed in the confirm box.');
   const notes = mode === 'internal' ? releaseNotes(notesMarkdown, version) : null;
@@ -65,7 +65,21 @@ export async function run({ mode, serviceAccount, version, aab, notesMarkdown, p
   const unsigned = `${b64({ alg: 'RS256', typ: 'JWT' })}.${b64({ iss: serviceAccount.client_email, scope: SCOPE, aud: TOKEN_URL, iat: now, exp: now + 3600 })}`;
   const signature = createSign('RSA-SHA256').update(unsigned).sign(serviceAccount.private_key, 'base64url');
 
-  async function request(method, url, { token, json, body, type } = {}) {
+  // Google sometimes answers 429/5xx for a moment. Uploads and commits are never repeated: they may have gone through.
+  async function request(method, url, options = {}) {
+    const repeatable = !/:commit|\/upload\//.test(url);
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        return await requestOnce(method, url, options);
+      } catch (e) {
+        if (!repeatable || attempt === 4 || !(e.status === 429 || e.status >= 500)) throw e;
+        log(`Google is busy (HTTP ${e.status}), trying again…`);
+        await wait(5000 * 2 ** (attempt - 1));
+      }
+    }
+  }
+
+  async function requestOnce(method, url, { token, json, body, type }) {
     const res = await fetchFn(url, {
       method,
       headers: { ...(token && { authorization: `Bearer ${token}` }), ...((json || type) && { 'content-type': type ?? 'application/json' }) },
@@ -76,7 +90,7 @@ export async function run({ mode, serviceAccount, version, aab, notesMarkdown, p
     if (!res.ok) {
       let message = text;
       try { const e = JSON.parse(text); message = e.error?.message ?? e.error_description ?? text; } catch { /* plain text */ }
-      throw new Error(`${method} ${new URL(url).pathname} → HTTP ${res.status}: ${message.slice(0, 1000)}`);
+      throw Object.assign(new Error(`${method} ${new URL(url).pathname} → HTTP ${res.status}: ${message.slice(0, 1000)}`), { status: res.status });
     }
     return text ? JSON.parse(text) : {};
   }
