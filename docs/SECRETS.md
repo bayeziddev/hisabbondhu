@@ -74,4 +74,5 @@ The key is a password: never commit it or send it in a chat; delete the download
 If it leaks, delete the key in Google Cloud and make a new one. Google recommends keyless access
 (Workload Identity Federation) over key files; we can move to it later.
 
+If Google answers "busy" (HTTP 503) the script tries again by itself; if it still fails, run the workflow again later.
 If a change is already in review at Google, `internal` and `production` stop instead of cancelling that review.
