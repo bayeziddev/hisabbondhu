@@ -1,31 +1,31 @@
 --------- beginning of main
-12-21 21:49:10.645  3453  4067 I TestRunner: run started: 1 tests
-12-21 21:49:10.649  3453  4067 I TestRunner: started: tour(com.hisabbondhu.app.ScreenshotTour)
-12-21 21:49:14.986  3453  4067 I ScreenshotTour: step language
-12-21 21:49:17.952  3453  4067 I ScreenshotTour: shot 01_language ok=true
-12-21 21:49:22.226  3453  4067 I ScreenshotTour: step signin
-12-21 21:49:24.433  3453  4067 I ScreenshotTour: shot 02_signin ok=true
-12-21 21:49:24.433  3453  4067 I ScreenshotTour: step profile
-12-21 21:49:26.977  3453  4067 I ScreenshotTour: shot 03_profile ok=true
-12-21 21:49:26.977  3453  4067 I ScreenshotTour: step setup
-12-21 21:49:29.834  3453  4067 I ScreenshotTour: shot 04_setup ok=true
-12-21 21:49:29.834  3453  4067 I ScreenshotTour: step home
-12-21 21:49:34.631  3453  4067 I ScreenshotTour: shot 05_home ok=true
-12-21 21:49:34.631  3453  4067 I ScreenshotTour: step sale
-12-21 21:49:37.118  3453  4067 I ScreenshotTour: shot 06_sale_entry ok=true
-12-21 21:49:38.820  3453  4067 I ScreenshotTour: step customers
-12-21 21:49:41.483  3453  4067 I ScreenshotTour: shot 07_customers ok=true
-12-21 21:49:44.301  3453  4067 I ScreenshotTour: shot 08_customer_ledger ok=true
-12-21 21:49:45.955  3453  4067 I ScreenshotTour: step stock
-12-21 21:49:47.617  3453  4067 I ScreenshotTour: shot 09_stock ok=true
-12-21 21:49:47.617  3453  4067 I ScreenshotTour: step reports
-12-21 21:49:49.345  3453  4067 I ScreenshotTour: shot 10_reports ok=true
-12-21 21:49:49.345  3453  4067 I ScreenshotTour: step more
-12-21 21:49:51.525  3453  4067 I ScreenshotTour: shot 11_more ok=true
-12-21 21:49:51.525  3453  4067 I ScreenshotTour: step contact
-12-21 21:50:02.853  3453  4067 I ScreenshotTour: shot 12_contact ok=true
-12-21 21:50:04.508  3453  4067 I ScreenshotTour: step dark
-12-21 21:50:10.576  3453  4067 I ScreenshotTour: shot 13_home_dark ok=true
-12-21 21:50:10.694  3453  4067 I ScreenshotTour: tour finished
-12-21 21:50:10.694  3453  4067 I TestRunner: finished: tour(com.hisabbondhu.app.ScreenshotTour)
-12-21 21:50:10.699  3453  4067 I TestRunner: run finished: ১ tests, ০ failed, ০ ignored
+12-21 22:01:10.015  3575  3893 I TestRunner: run started: 1 tests
+12-21 22:01:10.016  3575  3893 I TestRunner: started: tour(com.hisabbondhu.app.ScreenshotTour)
+12-21 22:01:12.590  3575  3893 I ScreenshotTour: step language
+12-21 22:01:14.765  3575  3893 I ScreenshotTour: shot 01_language ok=true
+12-21 22:01:18.408  3575  3893 I ScreenshotTour: step signin
+12-21 22:01:20.628  3575  3893 I ScreenshotTour: shot 02_signin ok=true
+12-21 22:01:20.628  3575  3893 I ScreenshotTour: step profile
+12-21 22:01:22.773  3575  3893 I ScreenshotTour: shot 03_profile ok=true
+12-21 22:01:22.775  3575  3893 I ScreenshotTour: step setup
+12-21 22:01:25.147  3575  3893 I ScreenshotTour: shot 04_setup ok=true
+12-21 22:01:25.148  3575  3893 I ScreenshotTour: step home
+12-21 22:01:29.474  3575  3893 I ScreenshotTour: shot 05_home ok=true
+12-21 22:01:29.475  3575  3893 I ScreenshotTour: step sale
+12-21 22:01:31.837  3575  3893 I ScreenshotTour: shot 06_sale_entry ok=true
+12-21 22:01:33.504  3575  3893 I ScreenshotTour: step customers
+12-21 22:01:35.581  3575  3893 I ScreenshotTour: shot 07_customers ok=true
+12-21 22:01:38.553  3575  3893 I ScreenshotTour: shot 08_customer_ledger ok=true
+12-21 22:01:40.226  3575  3893 I ScreenshotTour: step stock
+12-21 22:01:42.078  3575  3893 I ScreenshotTour: shot 09_stock ok=true
+12-21 22:01:42.078  3575  3893 I ScreenshotTour: step reports
+12-21 22:01:43.704  3575  3893 I ScreenshotTour: shot 10_reports ok=true
+12-21 22:01:43.705  3575  3893 I ScreenshotTour: step more
+12-21 22:01:45.834  3575  3893 I ScreenshotTour: shot 11_more ok=true
+12-21 22:01:45.834  3575  3893 I ScreenshotTour: step contact
+12-21 22:01:54.156  3575  3893 I ScreenshotTour: shot 12_contact ok=true
+12-21 22:01:55.781  3575  3893 I ScreenshotTour: step dark
+12-21 22:02:01.739  3575  3893 I ScreenshotTour: shot 13_home_dark ok=true
+12-21 22:02:01.801  3575  3893 I ScreenshotTour: tour finished
+12-21 22:02:01.801  3575  3893 I TestRunner: finished: tour(com.hisabbondhu.app.ScreenshotTour)
+12-21 22:02:01.854  3575  3893 I TestRunner: run finished: ১ tests, ০ failed, ০ ignored
