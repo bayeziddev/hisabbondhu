@@ -97,6 +97,7 @@ import com.hisabbondhu.app.ui.nav.Routes
 import com.hisabbondhu.app.ui.num
 import com.hisabbondhu.app.ui.qty
 import com.hisabbondhu.app.ui.screens.lists.ChoiceChips
+import com.hisabbondhu.app.ui.screens.plan.BudgetAlert
 import com.hisabbondhu.app.ui.screens.products.QtyField
 import com.hisabbondhu.app.ui.theme.LocalMoneyColors
 import com.hisabbondhu.app.ui.unitRes
@@ -397,6 +398,7 @@ fun TxEntryScreen(nav: NavHostController) {
                     if (rows.size > 1) {
                         Text(stringResource(R.string.product_count, num(rows.size)), style = MaterialTheme.typography.bodySmall)
                     }
+                    vm.budgetAlerts.forEach { BudgetAlert(it) }
                     Text(stringResource(R.string.saved_offline_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             },

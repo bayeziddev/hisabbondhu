@@ -24,7 +24,9 @@ import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.Chat
 import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.DeleteForever
+import androidx.compose.material.icons.rounded.DonutLarge
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.EventRepeat
 import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
@@ -121,6 +123,15 @@ fun MoreScreen(nav: NavHostController) {
                         stringResource(R.string.referral_menu_desc),
                         tag = "nav_referral",
                     ) { nav.navigate(Routes.REFERRAL) }
+                }
+            }
+            item {
+                SectionCard(title = stringResource(R.string.section_plan), contentPadding = PaddingValues(vertical = 8.dp)) {
+                    if (book.personal) {
+                        NavRow(Icons.Rounded.DonutLarge, stringResource(R.string.budget_title), stringResource(R.string.budget_desc), tag = "nav_budget") { nav.navigate(Routes.BUDGET) }
+                        RowDivider()
+                    }
+                    NavRow(Icons.Rounded.EventRepeat, stringResource(R.string.bills_title), stringResource(R.string.bills_desc), tag = "nav_bills") { nav.navigate(Routes.BILLS) }
                 }
             }
             item {

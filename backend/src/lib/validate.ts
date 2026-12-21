@@ -8,7 +8,7 @@ const shortText = (max: number) => z.string().max(max).nullish().transform((v) =
 export const BOOK_KINDS = ['shop', 'personal', 'mess'] as const;
 
 /** The app's own settings for a book (custom categories, members …). Stored as sent; must be a small JSON object. */
-const configJson = z.string().max(8000).refine((s) => {
+const configJson = z.string().max(20_000).refine((s) => {
   try {
     const v: unknown = JSON.parse(s);
     return typeof v === 'object' && v !== null && !Array.isArray(v);

@@ -294,8 +294,8 @@
     <string name="online_backup_sync">Online backup &amp; sync</string>
     <string name="logged_in_as">Account: %1$s</string>
     <string name="language">Language</string>
-    <string name="due_reminders">Due collection reminders</string>
-    <string name="due_reminders_desc">Daily notification on collection dates</string>
+    <string name="due_reminders">Due and bill reminders</string>
+    <string name="due_reminders_desc">A notification on the date you set</string>
     <string name="contact_us">Contact us</string>
     <string name="contact_us_desc">Help, feedback, problems</string>
     <string name="privacy_policy">Privacy Policy</string>
@@ -358,8 +358,8 @@
     <string name="delete_confirm_message">All your accounts data will be erased. This cannot be undone.</string>
     <string name="delete_done">Your data has been deleted.</string>
     <string name="delete_failed_online">Internet is required to delete cloud data. Please connect and try again.</string>
-    <string name="notif_channel_reminders">Due reminders</string>
-    <string name="notif_channel_reminders_desc">Reminders to collect dues from customers</string>
+    <string name="notif_channel_reminders">Reminders</string>
+    <string name="notif_channel_reminders_desc">Money to collect or return, and monthly bills</string>
     <string name="notif_due_title">Collect from %1$s customers today</string>
     <string name="notif_due_text">Total due: %1$s</string>
     <string name="pdf_statement_title">Account statement</string>
@@ -497,7 +497,7 @@
     <string name="error_party_required_personal">Choose a person or shop</string>
     <string name="set_return_reminder">Set return date reminder</string>
     <string name="return_on">Return date: %1$s</string>
-    <string name="due_reminders_personal">Return date reminders</string>
+    <string name="due_reminders_personal">Return date and bill reminders</string>
     <string name="notif_personal_title">Money to settle with %1$s today</string>
     <string name="notif_personal_text">To get %1$s · to give %2$s</string>
     <string name="msg_reminder_lend">Dear %1$s, as of %2$s I am to get %3$s from you. Please return it when convenient. Thank you.</string>
@@ -591,4 +591,45 @@
     <string name="member_son">Son</string>
     <string name="member_daughter">Daughter</string>
     <string name="member_parents">Parents</string>
+    <string name="section_plan">Planning</string>
+    <string name="budget_title">Monthly budget</string>
+    <string name="budget_desc" formatted="false">Warns you at 80% and 100%</string>
+    <string name="budget_help" formatted="false">Set how much you want to spend in a month. You are warned when 80% is spent. The same budget starts again every month.</string>
+    <string name="budget_all">All spending</string>
+    <string name="budget_by_category">Budget for a category</string>
+    <string name="budget_set">Set budget</string>
+    <string name="budget_month_amount">Budget for a month</string>
+    <string name="budget_empty_removes">Leave it empty to remove this budget</string>
+    <string name="budget_left">%1$s left</string>
+    <string name="budget_finished">Budget is finished</string>
+    <string name="budget_over">%1$s over budget</string>
+    <string name="budget_alert">%1$s: %2$s%% of the budget is spent.</string>
+    <string name="bills_title">Monthly bills</string>
+    <string name="bills_desc">Reminds you of rent, bills and fees</string>
+    <string name="bills_due">Bills to pay</string>
+    <string name="bills_empty_title">No monthly bills yet</string>
+    <string name="bills_empty_message">Add rent, electricity or school fees. You get a reminder the day before and on the day.</string>
+    <string name="bill_add">Add bill</string>
+    <string name="bill_edit">Edit bill</string>
+    <string name="bill_name">Name of the bill</string>
+    <string name="bill_name_hint">House rent, school fee…</string>
+    <string name="bill_name_hint_shop">Shop rent, staff salary…</string>
+    <string name="bill_amount_help">Leave it empty if it changes every month</string>
+    <string name="bill_amount_varies">Amount changes</string>
+    <string name="bill_day">Day of the month</string>
+    <string name="bill_day_help">A number from 1 to 31</string>
+    <string name="bill_next">Next date: %1$s</string>
+    <string name="bill_today">today</string>
+    <string name="bill_tomorrow">tomorrow</string>
+    <string name="bill_days_left">in %1$s days</string>
+    <string name="bill_days_late">%1$s day(s) late</string>
+    <string name="bill_pay">Write expense</string>
+    <string name="bill_skip">Not this time</string>
+    <string name="bill_skip_message">%1$s will not be written as an expense. Next date: %2$s</string>
+    <string name="bill_skip_confirm">Skip</string>
+    <string name="bill_too_many">You can keep 30 bills at most</string>
+    <string name="bill_delete_title">Delete this bill?</string>
+    <string name="bill_delete_message">Reminders stop. Expenses already written stay as they are.</string>
+    <string name="notif_bill_title">Bill to pay: %1$s</string>
+    <string name="notif_bills_title">%1$s bills to pay</string>
 </resources>

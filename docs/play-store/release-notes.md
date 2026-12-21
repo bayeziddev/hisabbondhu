@@ -20,6 +20,7 @@ Data safety CSV in Play Console ([data-safety.md](data-safety.md)), then roll ou
 • নতুন: ব্যক্তিগত ও পরিবারের খাতা — আয়, খরচ, কার জন্য খরচ
 • কোন দোকানে কত বাকি আর ধার দেওয়া-নেওয়ার হিসাব
 • নিজের খাত যোগ করুন, মাসের রিপোর্ট ও PDF দেখুন
+• মাসিক বাজেট, আর ভাড়া/বিলের রিমাইন্ডার
 • PIN বা আঙুলের ছাপ দিয়ে অ্যাপ লক
 • দোকান: এক বিক্রিতে একাধিক পণ্য, কাস্টমারকে PDF রসিদ
 • দুর্বল ইন্টারনেটে নিজে থেকে লগআউট হওয়া ঠিক হয়েছে
@@ -30,6 +31,7 @@ Update 1.2.0
 • New: personal and family accounts – income, spending and who it was for
 • Track what you owe each shop, and money lent or borrowed
 • Add your own categories; monthly report with PDF
+• Monthly budget, and reminders for rent and bills
 • Lock the app with a PIN or fingerprint
 • Shops: several products in one sale, PDF receipts
 • Fixed being signed out on weak internet

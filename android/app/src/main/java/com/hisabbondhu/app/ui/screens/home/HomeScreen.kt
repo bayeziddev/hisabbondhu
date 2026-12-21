@@ -35,10 +35,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -62,6 +62,7 @@ import com.hisabbondhu.app.ui.money
 import com.hisabbondhu.app.ui.nav.Routes
 import com.hisabbondhu.app.ui.nav.switchTab
 import com.hisabbondhu.app.ui.num
+import com.hisabbondhu.app.ui.screens.plan.BillsDueCard
 import com.hisabbondhu.app.ui.screens.tx.TxListItem
 import com.hisabbondhu.app.ui.theme.LocalMoneyColors
 
@@ -159,6 +160,7 @@ fun HomeScreen(nav: NavHostController) {
                     )
                 }
             }
+            item { BillsDueCard(nav) }
             if (ui.lowStock > 0) {
                 item {
                     AlertRow(

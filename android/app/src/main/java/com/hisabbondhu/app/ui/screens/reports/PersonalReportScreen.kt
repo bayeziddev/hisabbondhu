@@ -63,6 +63,7 @@ import com.hisabbondhu.app.ui.memberLabel
 import com.hisabbondhu.app.ui.money
 import com.hisabbondhu.app.ui.nav.Routes
 import com.hisabbondhu.app.ui.num
+import com.hisabbondhu.app.ui.screens.plan.BudgetBar
 import com.hisabbondhu.app.ui.theme.LocalMoneyColors
 import com.hisabbondhu.app.util.Exporter
 import com.hisabbondhu.app.util.PdfMonthReport
@@ -140,6 +141,7 @@ fun PersonalReportScreen(nav: NavHostController) {
     val scope = rememberCoroutineScope()
     val s = ui.summary
     val left = s.income - s.spent
+    val budgets = LocalBook.current.config.budgetUse(ui.categories.associate { it.key to it.amount })
 
     Scaffold(topBar = { AppTopBar(stringResource(R.string.report_month)) }) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -195,6 +197,9 @@ fun PersonalReportScreen(nav: NavHostController) {
                         if (s.purchases != 0L) LabelValue(stringResource(R.string.spent_on_credit), money(s.purchases), mc.warning)
                     }
                 }
+            }
+            if (budgets.isNotEmpty()) {
+                item { SectionCard(title = stringResource(R.string.budget_title)) { budgets.forEach { BudgetBar(it) } } }
             }
             if (ui.members.any { it.key != null }) {
                 item {

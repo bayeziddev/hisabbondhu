@@ -294,7 +294,7 @@
     <string name="online_backup_sync">অনলাইন ব্যাকআপ ও sync</string>
     <string name="logged_in_as">অ্যাকাউন্ট: %1$s</string>
     <string name="language">ভাষা</string>
-    <string name="due_reminders">বাকি আদায়ের রিমাইন্ডার</string>
+    <string name="due_reminders">বাকি আদায় ও বিলের রিমাইন্ডার</string>
     <string name="due_reminders_desc">নির্ধারিত দিনে নোটিফিকেশন</string>
     <string name="contact_us">যোগাযোগ করুন</string>
     <string name="contact_us_desc">সাহায্য, মতামত, সমস্যা</string>
@@ -358,8 +358,8 @@
     <string name="delete_confirm_message">আপনার সব হিসাব মুছে যাবে। এটি আর ফেরত আনা যাবে না।</string>
     <string name="delete_done">আপনার ডেটা মুছে ফেলা হয়েছে।</string>
     <string name="delete_failed_online">সার্ভারের ডেটা মুছতে ইন্টারনেট লাগবে। সংযোগ চালু করে আবার চেষ্টা করুন।</string>
-    <string name="notif_channel_reminders">বাকি আদায়ের রিমাইন্ডার</string>
-    <string name="notif_channel_reminders_desc">কাস্টমারের কাছ থেকে বাকি তোলার রিমাইন্ডার</string>
+    <string name="notif_channel_reminders">রিমাইন্ডার</string>
+    <string name="notif_channel_reminders_desc">টাকা আদায় বা ফেরত, আর মাসিক বিল মনে করিয়ে দেয়</string>
     <string name="notif_due_title">আজ %1$s জন কাস্টমারের কাছ থেকে টাকা তোলার দিন</string>
     <string name="notif_due_text">মোট বাকি: %1$s</string>
     <string name="pdf_statement_title">হিসাব বিবরণী</string>
@@ -497,7 +497,7 @@
     <string name="error_party_required_personal">মানুষ বা দোকান বাছাই করুন</string>
     <string name="set_return_reminder">ফেরতের তারিখ মনে করিয়ে দিন</string>
     <string name="return_on">ফেরতের তারিখ: %1$s</string>
-    <string name="due_reminders_personal">ফেরতের তারিখের রিমাইন্ডার</string>
+    <string name="due_reminders_personal">ফেরতের তারিখ ও বিলের রিমাইন্ডার</string>
     <string name="notif_personal_title">আজ %1$s জনের সাথে লেনদেনের তারিখ</string>
     <string name="notif_personal_text">পাবো %1$s · দেবো %2$s</string>
     <string name="msg_reminder_lend">প্রিয় %1$s, %2$s পর্যন্ত আপনার কাছে আমার পাওনা %3$s। সুবিধামতো সময়ে ফেরত দিলে উপকৃত হবো। ধন্যবাদ।</string>
@@ -591,4 +591,45 @@
     <string name="member_son">ছেলে</string>
     <string name="member_daughter">মেয়ে</string>
     <string name="member_parents">বাবা-মা</string>
+    <string name="section_plan">পরিকল্পনা</string>
+    <string name="budget_title">মাসিক বাজেট</string>
+    <string name="budget_desc" formatted="false">৮০% ও ১০০% হলে সতর্ক করবে</string>
+    <string name="budget_help" formatted="false">মাসে কত খরচ করতে চান লিখুন। ৮০% খরচ হলে জানিয়ে দেবো। প্রতি মাসে একই বাজেট নতুন করে শুরু হবে।</string>
+    <string name="budget_all">মোট খরচ</string>
+    <string name="budget_by_category">খাত অনুযায়ী বাজেট</string>
+    <string name="budget_set">বাজেট দিন</string>
+    <string name="budget_month_amount">এক মাসের বাজেট</string>
+    <string name="budget_empty_removes">বাজেট বাদ দিতে ঘরটি খালি রাখুন</string>
+    <string name="budget_left">আর %1$s আছে</string>
+    <string name="budget_finished">বাজেট শেষ</string>
+    <string name="budget_over">বাজেটের চেয়ে %1$s বেশি</string>
+    <string name="budget_alert">%1$s: বাজেটের %2$s%% খরচ হয়েছে।</string>
+    <string name="bills_title">মাসিক বিল ও নিয়মিত খরচ</string>
+    <string name="bills_desc">ভাড়া, বিল, ফি মনে করিয়ে দেবে</string>
+    <string name="bills_due">বিল দেওয়ার সময়</string>
+    <string name="bills_empty_title">এখনো কোনো মাসিক বিল নেই</string>
+    <string name="bills_empty_message">বাসা ভাড়া, বিদ্যুৎ বিল বা স্কুলের ফি যোগ করুন। আগের দিন আর ঠিক দিনে মনে করিয়ে দেবো।</string>
+    <string name="bill_add">বিল যোগ করুন</string>
+    <string name="bill_edit">বিল সম্পাদনা</string>
+    <string name="bill_name">বিলের নাম</string>
+    <string name="bill_name_hint">বাসা ভাড়া, স্কুলের ফি…</string>
+    <string name="bill_name_hint_shop">দোকান ভাড়া, কর্মচারীর বেতন…</string>
+    <string name="bill_amount_help">প্রতি মাসে আলাদা হলে খালি রাখুন</string>
+    <string name="bill_amount_varies">প্রতি মাসে আলাদা</string>
+    <string name="bill_day">মাসের কত তারিখে</string>
+    <string name="bill_day_help">১ থেকে ৩১ এর মধ্যে লিখুন</string>
+    <string name="bill_next">পরের তারিখ: %1$s</string>
+    <string name="bill_today">আজ</string>
+    <string name="bill_tomorrow">আগামীকাল</string>
+    <string name="bill_days_left">%1$s দিন পরে</string>
+    <string name="bill_days_late">%1$s দিন পার হয়েছে</string>
+    <string name="bill_pay">খরচ লিখুন</string>
+    <string name="bill_skip">এবার লাগবে না</string>
+    <string name="bill_skip_message">%1$s খরচে লেখা হবে না। পরের তারিখ: %2$s</string>
+    <string name="bill_skip_confirm">বাদ দিন</string>
+    <string name="bill_too_many">সর্বোচ্চ ৩০টি বিল রাখা যায়</string>
+    <string name="bill_delete_title">এই বিলটি মুছবেন?</string>
+    <string name="bill_delete_message">আর মনে করিয়ে দেওয়া হবে না। আগে লেখা খরচ যেমন আছে তেমনই থাকবে।</string>
+    <string name="notif_bill_title">বিল দেওয়ার সময়: %1$s</string>
+    <string name="notif_bills_title">%1$sটি বিল দেওয়ার সময় হয়েছে</string>
 </resources>

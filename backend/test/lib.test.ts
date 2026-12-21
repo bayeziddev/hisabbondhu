@@ -118,7 +118,7 @@ describe('ledger validation', () => {
     expect(old.success && [old.data.kind, old.data.config]).toEqual([null, null]); // null = keep what is stored
     expect(businessSchema.safeParse({ ...biz, kind: 'personal', config: '{"members":["রিনা"]}' }).success).toBe(true);
     expect(businessSchema.safeParse({ ...biz, kind: 'bank' }).success).toBe(false);
-    for (const config of ['[]', 'null', '{', '"x"', JSON.stringify({ a: 'x'.repeat(8000) })]) {
+    for (const config of ['[]', 'null', '{', '"x"', JSON.stringify({ a: 'x'.repeat(20_000) })]) {
       expect(businessSchema.safeParse({ ...biz, config }).success).toBe(false);
     }
   });

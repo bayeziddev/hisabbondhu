@@ -19,13 +19,16 @@ import com.hisabbondhu.app.data.repo.TxDraft
 import com.hisabbondhu.app.domain.BookConfig
 import com.hisabbondhu.app.domain.BookKind
 import com.hisabbondhu.app.domain.BookList
+import com.hisabbondhu.app.domain.BudgetUse
 import com.hisabbondhu.app.domain.Ledger
 import com.hisabbondhu.app.domain.Memo
 import com.hisabbondhu.app.domain.PartyType
 import com.hisabbondhu.app.domain.PayMethod
 import com.hisabbondhu.app.domain.TxType
+import com.hisabbondhu.app.ui.screens.reports.byCategory
 import com.hisabbondhu.app.util.ReceiptData
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -42,6 +45,8 @@ class TxEntryViewModel(
     val type: TxType = TxType.valueOf(checkNotNull(state.get<String>("type")))
     private val initialPartyId: String? = state["partyId"]
     private val initialProductId: String? = state["productId"]
+    /** The monthly bill this expense pays; it moves to the next month once this is saved. */
+    private var billId: String? = state["billId"]
 
     private val personal = kind == BookKind.PERSONAL
     /** Personal books write a purchase only for what was bought on credit; paid shopping is an expense. */
@@ -68,6 +73,8 @@ class TxEntryViewModel(
         private set
     /** What was just saved: one row per product. */
     var saved by mutableStateOf<List<TxRow>?>(null)
+    var budgetAlerts by mutableStateOf<List<BudgetUse>>(emptyList())
+        private set
     var saving by mutableStateOf(false)
 
     val parties = c.ledger.allParties().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -93,6 +100,12 @@ class TxEntryViewModel(
     init {
         viewModelScope.launch {
             initialPartyId?.let { party = c.ledger.getParty(it) }
+            billId?.let { id ->
+                val bill = BookConfig.parse(c.settings.currentBusiness()?.config).bills.firstOrNull { it.id == id } ?: return@let
+                if (bill.amountPaisa > 0) amount = Money.toInput(bill.amountPaisa)
+                category = bill.category
+                note = bill.name
+            }
             initialProductId?.let { id -> c.ledger.getProduct(id)?.let { selectProduct(it) } }
         }
     }
@@ -210,6 +223,9 @@ class TxEntryViewModel(
             try {
                 val rows = c.ledger.addMemo(drafts)
                 c.usage.saved(rows.first().type, rows.size)
+                billId?.let { c.book.billDone(it) }
+                billId = null
+                budgetAlerts = if (showsMember) budgetAlerts() else emptyList()
                 val names = (items.map { it.product } + listOfNotNull(product)).associateBy { it.id }
                 saved = rows.map { tx ->
                     val p = tx.productId?.let { names[it] }
@@ -221,6 +237,15 @@ class TxEntryViewModel(
                 saving = false
             }
         }
+    }
+
+    /** The budgets this expense counts in that are nearly or fully used. */
+    private suspend fun budgetAlerts(): List<BudgetUse> {
+        val config = BookConfig.parse(c.settings.currentBusiness()?.config)
+        if (config.budget.isEmpty() && config.budgetTotal <= 0) return emptyList()
+        val (from, to) = Dates.range(Dates.month(occurredAt))
+        val spent = c.ledger.spending(from, to).first().byCategory().associate { it.key to it.amount }
+        return config.budgetUse(spent).filter { (it.key == null || it.key == category) && it.level != BudgetUse.Level.OK }
     }
 
     /** Clear the form for the next entry but keep the type (fast repeated entry at the counter). */

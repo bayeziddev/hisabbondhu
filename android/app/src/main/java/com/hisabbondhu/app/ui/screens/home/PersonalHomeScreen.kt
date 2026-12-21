@@ -43,6 +43,7 @@ import com.hisabbondhu.app.data.local.DueTotals
 import com.hisabbondhu.app.data.local.PeriodSummary
 import com.hisabbondhu.app.data.local.TxRow
 import com.hisabbondhu.app.domain.TxType
+import com.hisabbondhu.app.ui.LocalBook
 import com.hisabbondhu.app.ui.appViewModel
 import com.hisabbondhu.app.ui.components.AppTopBar
 import com.hisabbondhu.app.ui.components.EmptyState
@@ -55,6 +56,8 @@ import com.hisabbondhu.app.ui.icon
 import com.hisabbondhu.app.ui.money
 import com.hisabbondhu.app.ui.nav.Routes
 import com.hisabbondhu.app.ui.nav.switchTab
+import com.hisabbondhu.app.ui.screens.plan.BillsDueCard
+import com.hisabbondhu.app.ui.screens.plan.BudgetBar
 import com.hisabbondhu.app.ui.screens.reports.CategoryBars
 import com.hisabbondhu.app.ui.screens.reports.GroupTotal
 import com.hisabbondhu.app.ui.screens.reports.byCategory
@@ -109,6 +112,7 @@ fun PersonalHomeScreen(nav: NavHostController) {
     val vm = appViewModel { c, _ -> PersonalHomeViewModel(c) }
     val ui by vm.ui.collectAsStateWithLifecycle()
     val mc = LocalMoneyColors.current
+    val budgets = LocalBook.current.config.budgetUse(ui.categories.associate { it.key to it.amount })
 
     Scaffold(
         topBar = {
@@ -125,6 +129,7 @@ fun PersonalHomeScreen(nav: NavHostController) {
         LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(bottom = 24.dp)) {
             if (!ui.sync.online) item { OfflineBanner() }
             item { MonthCard(ui.month) { nav.switchTab(Routes.REPORTS) } }
+            item { BillsDueCard(nav) }
             item {
                 val action: @Composable (TxType, Int, Color, Modifier) -> Unit = { type, label, color, modifier ->
                     QuickAction(type.icon(), stringResource(label), color, modifier) { nav.navigate(Routes.txNew(type)) }
@@ -147,6 +152,15 @@ fun PersonalHomeScreen(nav: NavHostController) {
                     StatTile(stringResource(R.string.cash_in_hand), money(ui.cashBalance), MaterialTheme.colorScheme.primary, Modifier.weight(1.2f))
                     StatTile(stringResource(R.string.you_will_get), money(ui.dues.receivable), mc.positive, toParties)
                     StatTile(stringResource(R.string.you_will_give), money(ui.dues.payable), mc.warning, toParties)
+                }
+            }
+            if (budgets.isNotEmpty()) {
+                item {
+                    SectionCard(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).testTag("home_budget"),
+                        title = stringResource(R.string.budget_title),
+                        action = { TextButton(onClick = { nav.navigate(Routes.BUDGET) }) { Text(stringResource(R.string.see_all)) } },
+                    ) { budgets.take(3).forEach { BudgetBar(it) } }
                 }
             }
             if (ui.categories.isNotEmpty()) {

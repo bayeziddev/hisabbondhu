@@ -105,12 +105,13 @@ money lent or borrowed. Works with no internet and syncs automatically when onli
 | `AppContainer.kt` | Manual DI: settings, Room DB, network, repositories, sync scheduler; reads the Play install referrer once |
 | `core/` | `Money` (paisa ⇄ ৳, Bengali digits, number-field cleaning), `Dates` (Asia/Dhaka, `today()` flow), `Ids` (UUIDs), `Limits` (same maximum lengths/amounts as the server's `validate.ts`) |
 | `domain/Types.kt` | Enums: `PartyType`, `TxType`, `PayMethod`, `SyncState`; `Ledger` rules |
-| `domain/Book.kt` | What the account is (`BookKind`: shop / personal / mess) and its own lists (`BookConfig`: categories, income sources, family members; added and hidden items) |
+| `domain/Book.kt` | What the account is (`BookKind`: shop / personal / mess) and its own lists (`BookConfig`: categories, income sources, family members; added and hidden items; budgets; monthly bills) |
+| `domain/Plan.kt` | `BudgetUse` (80% / 100% levels) and `BillItem` (monthly bill: due date, next month, when to remind) |
 | `domain/Memo.kt` | Several products in one entry: spread the paid money, merge the rows, receipt number |
 | `data/local/` | Room: `AppDatabase` (v3 + migrations), `Entities` (parties, products, transactions), `LedgerDao` |
 | `data/prefs/SettingsStore.kt` | DataStore: language, business profile (incl. book kind and lists), auth tokens, sync cursors, reminders, app lock (hashed PIN), referral codes, last review request |
 | `data/remote/` | `HisabApi` (Retrofit endpoints), `Network` (OkHttp, auth, `apiErrorCode()`), `TokenAuthenticator` (token refresh; only a 401 from `/refresh` signs out), `dto/Dtos.kt` |
-| `data/repo/` | `AuthRepository`, `BookRepository` (book kind + own lists), `AppLock` (PIN check, waiting after wrong PINs, 30-second rule), `UsageStats` (counts of used features and the last crash, sent once a day unless switched off), `LedgerRepository`, `SyncEngine` (push/pull), `ReferralRepository`, `Mappers` |
+| `data/repo/` | `AuthRepository`, `BookRepository` (own lists, budgets, monthly bills), `AppLock` (PIN check, waiting after wrong PINs, 30-second rule), `UsageStats` (counts of used features and the last crash, sent once a day unless switched off), `LedgerRepository`, `SyncEngine` (push/pull), `ReferralRepository`, `Mappers` |
 | `sync/` | `SyncWorker` (WorkManager sync), `SyncScheduler`, `ReminderWorker` (daily due reminders), `ConnectivityObserver` |
 | `ui/nav/AppNav.kt` | Navigation graph + `Routes`; `LockedAppRoot` shows the lock screen in place of the app |
 | `ui/screens/…` | Screens (see [routes](#screens-and-routes)) |
@@ -120,7 +121,7 @@ money lent or borrowed. Works with no internet and syncs automatically when onli
 | `ui/theme/` | Colours, typography, theme |
 | `util/` | `Share` (WhatsApp/SMS/email/Play links, **`PLAY_PACKAGE`**), `PdfStatement`, `PdfReceipt` (sale receipt), `PdfMonthReport` (personal month report), `Review` (Play In-App Review + when to ask), `Exporter` (CSV/JSON), `Messages` (reminder texts), `InstallReferrer`, `ReferralCode`, `Biometric` (fingerprint/face prompt) |
 
-Other Android folders: `app/src/test/` (JVM tests: rules, token refresh, and with Robolectric the real Room database + upgrades from version 1, sale screen, receipt, personal book screens and month PDF, app lock), `app/schemas/` (exported Room schemas — commit every new version), `app/src/androidTest/` (`ScreenshotTour`, `GuideTour` UI tours + `DemoData`),
+Other Android folders: `app/src/test/` (JVM tests: rules, token refresh, and with Robolectric the real Room database + upgrades from version 1, sale screen, receipt, personal book screens and month PDF, budget and bills, bill reminder, app lock), `app/schemas/` (exported Room schemas — commit every new version), `app/src/androidTest/` (`ScreenshotTour`, `GuideTour` UI tours + `DemoData`),
 `tools/` (`strings_source.py` + `gen_strings.py`, `screenshot-tour.sh`, `guide-tour.sh`), `gradle/libs.versions.toml` (dependency versions).
 
 ---
@@ -225,7 +226,7 @@ The app maps codes to Bangla/English messages (`authErrorText`, `referralErrorTe
 | `users` | `id` | email (unique), phone, name, marketing opt-in, `pro_until` |
 | `otp_codes` | `id` | hashed login/phone codes (deleted after 24 h) |
 | `sessions` | `id` | hashed refresh token (+ the previous one until the new one is used), device id/name, expiry, revoked |
-| `businesses` | `id` | shop/book profile, `kind` (`shop`/`personal`/`mess`), `config` (JSON: own categories, income sources, members), `owner_user_id`, `last_sync_at` |
+| `businesses` | `id` | shop/book profile, `kind` (`shop`/`personal`/`mess`), `config` (JSON ≤ 20,000 characters: own categories, income sources, members, budgets, monthly bills), `owner_user_id`, `last_sync_at` |
 | `business_members` | `(business_id, user_id)` | role: owner / manager / cashier / viewer |
 | `parties` | `(business_id, id)` | customers & suppliers, `server_seq` |
 | `products` | `(business_id, id)` | products & stock settings, `server_seq` |
@@ -256,11 +257,13 @@ Apply locally: `cd backend && npx wrangler d1 migrations apply hisabbondhu --loc
 | `home` | `home/HomeScreen` (+ `HomeViewModel`); personal book: `home/PersonalHomeScreen` |
 | `parties` · `party/{id}` · `partyEdit?type&id` | `parties/PartiesScreen` · `PartyDetailScreen` · `PartyEditScreen` |
 | `products` · `product/{id}` · `productEdit?id` | `products/ProductsScreen` · `ProductDetailScreen` · `ProductEditScreen` |
-| `txNew/{type}?partyId&productId` · `tx/{id}` · `transactions` | `tx/TxEntryScreen` (+ `TxEntryViewModel`; several products, receipt after saving) · `TxDetailScreen` (whole memo, receipt PDF) · `TransactionsScreen` |
+| `txNew/{type}?partyId&productId&billId` · `tx/{id}` · `transactions` | `tx/TxEntryScreen` (+ `TxEntryViewModel`; several products, receipt after saving) · `TxDetailScreen` (whole memo, receipt PDF) · `TransactionsScreen` |
 | `reports` | `reports/ReportsScreen`; personal book: `reports/PersonalReportScreen` (month, categories, members, PDF) |
 | `more` | `more/MoreScreen` |
 | `lists` | `lists/ListsScreen` — own categories, income sources, family members (+ `CategoryComponents`) |
 | `business` · `profile` · `account` | `BusinessSetupScreen` (edit) · `ProfileScreen` (edit) · `more/AccountScreen` |
+| `budget` | `plan/BudgetScreen` — monthly budget, all spending and by category (personal books) |
+| `bills` · `billEdit?id=` | `plan/BillsScreen` — monthly bills: pay (opens the expense screen filled in), skip, edit |
 | `appLock` | `lock/AppLockScreen` (settings); the lock itself is `lock/LockScreen` + `PinPad` |
 | `referral` | `more/ReferralScreen` |
 | `contact` · `deleteData` · `legal/{page}` | `more/ContactScreen` · `DeleteDataScreen` · `LegalScreen` (bundled website pages) |

@@ -24,7 +24,7 @@ enum class BookList(val key: String) { EXPENSE("expense"), INCOME("income"), MEM
 @Serializable
 data class BookItem(val name: String, val icon: String = "other")
 
-/** The owner's own lists; synced as JSON in `businesses.config`. */
+/** The owner's own lists, budgets and monthly bills; synced as JSON in `businesses.config`. */
 @Serializable
 data class BookConfig(
     val expense: List<BookItem> = emptyList(),
@@ -32,6 +32,11 @@ data class BookConfig(
     val member: List<BookItem> = emptyList(),
     /** Hidden built-in items as "list:key", e.g. "expense:clothes". */
     val hidden: List<String> = emptyList(),
+    /** Monthly budget in paisa by expense category. */
+    val budget: Map<String, Long> = emptyMap(),
+    /** Monthly budget for all spending together; 0 = none. */
+    val budgetTotal: Long = 0,
+    val bills: List<BillItem> = emptyList(),
 ) {
     fun own(list: BookList): List<BookItem> = when (list) {
         BookList.EXPENSE -> expense
@@ -60,7 +65,35 @@ data class BookConfig(
         return with(list, items + BookItem(clean, icon))
     }
 
-    fun remove(list: BookList, name: String): BookConfig = with(list, own(list).filter { it.name != name })
+    fun remove(list: BookList, name: String): BookConfig =
+        with(list, own(list).filter { it.name != name }).let { if (list == BookList.EXPENSE) it.copy(budget = budget - name) else it }
+
+    /** [key] null = all spending together; 0 takes the budget away. */
+    fun setBudget(key: String?, paisa: Long): BookConfig = when {
+        key == null -> copy(budgetTotal = paisa.coerceAtLeast(0))
+        paisa <= 0 -> copy(budget = budget - key)
+        else -> copy(budget = budget + (key to paisa))
+    }
+
+    /** All spending first, then the category closest to (or furthest over) its budget. */
+    fun budgetUse(spentByCategory: Map<String?, Long>): List<BudgetUse> {
+        val spent = { key: String -> (spentByCategory[key] ?: 0) + if (key == OTHER) spentByCategory[null] ?: 0 else 0 }
+        val total = BudgetUse(null, spentByCategory.values.sum(), budgetTotal)
+        return listOfNotNull(total.takeIf { budgetTotal > 0 }) +
+            budget.map { (key, limit) -> BudgetUse(key, spent(key), limit) }.sortedByDescending { it.percent }
+    }
+
+    /** Adds it or replaces the one with the same id. null when it has no name or the list is full. */
+    fun saveBill(bill: BillItem): BookConfig? {
+        val clean = bill.copy(name = bill.name.trim().take(MAX_NAME))
+        val known = bills.any { it.id == bill.id }
+        if (clean.name.isEmpty() || (!known && bills.size >= BillItem.MAX)) return null
+        return copy(bills = if (known) bills.map { if (it.id == bill.id) clean else it } else bills + clean)
+    }
+
+    fun removeBill(id: String): BookConfig = copy(bills = bills.filter { it.id != id })
+
+    fun billDone(id: String): BookConfig = copy(bills = bills.map { if (it.id == id) it.done() else it })
 
     /** What to offer when writing an entry: visible built-in keys, then own names. "other" always stays last. */
     fun choices(kind: BookKind, list: BookList): List<String> {

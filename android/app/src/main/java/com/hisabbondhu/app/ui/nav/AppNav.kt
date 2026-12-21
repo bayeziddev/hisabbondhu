@@ -61,6 +61,9 @@ import com.hisabbondhu.app.ui.screens.onboarding.ProfileScreen
 import com.hisabbondhu.app.ui.screens.parties.PartiesScreen
 import com.hisabbondhu.app.ui.screens.parties.PartyDetailScreen
 import com.hisabbondhu.app.ui.screens.parties.PartyEditScreen
+import com.hisabbondhu.app.ui.screens.plan.BillEditScreen
+import com.hisabbondhu.app.ui.screens.plan.BillsScreen
+import com.hisabbondhu.app.ui.screens.plan.BudgetScreen
 import com.hisabbondhu.app.ui.screens.products.ProductDetailScreen
 import com.hisabbondhu.app.ui.screens.products.ProductEditScreen
 import com.hisabbondhu.app.ui.screens.products.ProductsScreen
@@ -94,9 +97,9 @@ object Routes {
     const val PRODUCT_EDIT = "productEdit?id={id}"
     fun productEdit(id: String? = null) = "productEdit" + (id?.let { "?id=$it" } ?: "")
 
-    const val TX_NEW = "txNew/{type}?partyId={partyId}&productId={productId}"
-    fun txNew(type: TxType, partyId: String? = null, productId: String? = null): String {
-        val params = listOfNotNull(partyId?.let { "partyId=$it" }, productId?.let { "productId=$it" })
+    const val TX_NEW = "txNew/{type}?partyId={partyId}&productId={productId}&billId={billId}"
+    fun txNew(type: TxType, partyId: String? = null, productId: String? = null, billId: String? = null): String {
+        val params = listOfNotNull(partyId?.let { "partyId=$it" }, productId?.let { "productId=$it" }, billId?.let { "billId=$it" })
         return "txNew/${type.name}" + if (params.isEmpty()) "" else params.joinToString("&", prefix = "?")
     }
 
@@ -106,6 +109,10 @@ object Routes {
     const val TRANSACTIONS = "transactions"
     const val BUSINESS = "business"
     const val LISTS = "lists"
+    const val BUDGET = "budget"
+    const val BILLS = "bills"
+    const val BILL_EDIT = "billEdit?id={id}"
+    fun billEdit(id: String? = null) = "billEdit" + (id?.let { "?id=$it" } ?: "")
     const val APP_LOCK = "appLock"
     const val ACCOUNT = "account"
     const val PROFILE = "profile"
@@ -226,6 +233,7 @@ private fun BookNav(book: Book) {
                     navArgument("type") { type = NavType.StringType },
                     navArgument("partyId") { type = NavType.StringType; nullable = true; defaultValue = null },
                     navArgument("productId") { type = NavType.StringType; nullable = true; defaultValue = null },
+                    navArgument("billId") { type = NavType.StringType; nullable = true; defaultValue = null },
                 ),
             ) { TxEntryScreen(nav) }
             composable(Routes.TX, listOf(navArgument("id") { type = NavType.StringType })) { TxDetailScreen(nav) }
@@ -233,6 +241,12 @@ private fun BookNav(book: Book) {
 
             composable(Routes.BUSINESS) { BusinessSetupScreen(editMode = true, onDone = { nav.popBackStack() }) }
             composable(Routes.LISTS) { ListsScreen(nav) }
+            composable(Routes.BUDGET) { BudgetScreen(nav) }
+            composable(Routes.BILLS) { BillsScreen(nav) }
+            composable(
+                Routes.BILL_EDIT,
+                listOf(navArgument("id") { type = NavType.StringType; nullable = true; defaultValue = null }),
+            ) { BillEditScreen(nav, it.arguments?.getString("id")) }
             composable(Routes.APP_LOCK) { AppLockScreen(nav) }
             composable(Routes.ACCOUNT) { AccountScreen(nav) }
             composable(Routes.PROFILE) { ProfileScreen(editMode = true, onDone = { nav.popBackStack() }) }
