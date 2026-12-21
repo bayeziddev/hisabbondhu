@@ -36,7 +36,7 @@ sales, dues (baki), payments, expenses, purchases and stock. Works with no inter
 | Every endpoint must appear in the [API table](#api-reference). Run `node backend/scripts/check-api.mjs`. | CI fails if the server, the app, the website and this table disagree. |
 | **Strings:** edit `android/tools/strings_source.py`, then run `python3 android/tools/gen_strings.py`. Never edit `res/values*/strings.xml` by hand. | The XML is generated; hand edits are overwritten. |
 | **Website pages:** edit `website/tools/build_pages.py`, then run `python3 website/tools/build_pages.py`. Never edit `website/*.html` by hand. | The pages are generated; hand edits are overwritten. |
-| **Database changes:** add a new `backend/migrations/000N_*.sql`; never edit an applied migration. A Room (phone) schema change needs a version bump + migration in `AppDatabase.kt`. | Production D1 already ran 0001–0003; users' phones hold version 1. |
+| **Database changes:** add a new `backend/migrations/000N_*.sql`; never edit an applied migration. A Room (phone) schema change needs a version bump + migration in `AppDatabase.kt`. | Production D1 already ran 0001–0003 (0004–0005 run on the next deploy); users' phones hold version 1. |
 | Money = integer **paisa**, quantity = integer **milli-units**, time = **epoch ms (UTC)**; "today" uses Asia/Dhaka. | No rounding errors; same numbers on every device. |
 | Ledger is **append-only**; corrections are reversal entries (`reversal_of`). | Audit trail; sync can never lose an entry. |
 | New personal data collected → update privacy policy, terms and Data safety CSV (`docs/play-store/data-safety/build_csv.py`). | Play policy. |
@@ -72,6 +72,7 @@ sales, dues (baki), payments, expenses, purchases and stock. Works with no inter
 | `src/lib/otp.ts` | Create/consume one-time codes, rate limits, Play reviewer fixed code |
 | `src/lib/phone.ts` | Bangladeshi mobile number normalisation/masking |
 | `src/lib/sms.ts` | SMS gateways (BulkSMSBD, SSL Wireless, webhook) — off until `PHONE_OTP_ENABLED` |
+| `src/lib/sessions.ts` | Refresh-token rules: current / retry after a lost response / reused (stolen) |
 | `src/lib/users.ts` | User row → public JSON (`publicUser`, incl. `pro_until`/`pro_active`) |
 | `src/lib/validate.ts` | zod schemas: business, party, product, transaction, push/pull, contact |
 | `src/lib/referral.ts` | Referral rules (`REFERRAL`), code generator, points balance, decide/sweep referrals |
@@ -85,6 +86,8 @@ sales, dues (baki), payments, expenses, purchases and stock. Works with no inter
 | `migrations/0001_init.sql` | Core schema (users, sessions, businesses, members, parties, products, transactions, audit, support, deletion log) |
 | `migrations/0002_email_accounts.sql` | Accounts by verified email; `otp_codes` by channel/target |
 | `migrations/0003_referrals.sql` | `referral_codes`, `referrals`, `referral_claims`, `points_ledger`, `users.pro_until` |
+| `migrations/0004_refresh_retry.sql` | `sessions.prev_refresh_hash`, `sessions.rotated_at` |
+| `migrations/0005_transaction_memo.sql` | `transactions.memo_id` (products sold together) |
 | `scripts/e2e.mjs` | End-to-end test against a local Worker + D1 |
 | `scripts/check-api.mjs` | API contract check (server ↔ app ↔ website ↔ this README) |
 | `test/lib.test.ts` | Unit tests (vitest) |
@@ -145,7 +148,7 @@ Auth: `Authorization: Bearer <access_token>` (JWT, 15 min) unless marked *none*.
 | `GET` | `/v1/health` | none | — | `{ok, version, db, time}` | deploy smoke test |
 | `POST` | `/v1/auth/request-otp` | none | `{email}` | `{ok, expires_in, resend_after, dev_code?}` (dev only) | app, website |
 | `POST` | `/v1/auth/verify-otp` | none | `{email, code, device_id?, device_name?}` | `{access_token, refresh_token, expires_in, new_user, user}` | app, website |
-| `POST` | `/v1/auth/refresh` | none (refresh token) | `{refresh_token}` | `{access_token, refresh_token, expires_in, user}` — rotates; reuse revokes the session | app (`RefreshApi`) |
+| `POST` | `/v1/auth/refresh` | none (refresh token) | `{refresh_token}` | `{access_token, refresh_token, expires_in, user}` — rotates; the previous token works until the new ones are first used (lost response), reuse after that revokes the session | app (`RefreshApi`) |
 | `POST` | `/v1/auth/logout` | none (refresh token) | `{refresh_token}` | `{ok}` | app |
 | `GET` | `/v1/account` | Bearer | — | `{user, businesses, devices}` | — (right of access) |
 | `GET` | `/v1/account/export` | Bearer | — | JSON file: user, referral, businesses with parties/products/transactions | — (portability) |
@@ -208,12 +211,12 @@ The app maps codes to Bangla/English messages (`authErrorText`, `referralErrorTe
 |---|---|---|
 | `users` | `id` | email (unique), phone, name, marketing opt-in, `pro_until` |
 | `otp_codes` | `id` | hashed login/phone codes (deleted after 24 h) |
-| `sessions` | `id` | hashed refresh token, device id/name, expiry, revoked |
+| `sessions` | `id` | hashed refresh token (+ the previous one until the new one is used), device id/name, expiry, revoked |
 | `businesses` | `id` | shop profile, `owner_user_id`, `last_sync_at` |
 | `business_members` | `(business_id, user_id)` | role: owner / manager / cashier / viewer |
 | `parties` | `(business_id, id)` | customers & suppliers, `server_seq` |
 | `products` | `(business_id, id)` | products & stock settings, `server_seq` |
-| `transactions` | `(business_id, id)` | append-only ledger, `reversal_of`, `received_at`, `server_seq` |
+| `transactions` | `(business_id, id)` | append-only ledger, `reversal_of`, `memo_id` (products sold together, NULL = single entry), `received_at`, `server_seq` |
 | `audit_logs` | `id` | security/audit events (kept 12 months) |
 | `support_messages` | `id` | contact form messages |
 | `deletion_log` | `id` | proof of deletion (email hash only) |

@@ -4,6 +4,7 @@ import { maskPhone, normalizeBdPhone } from '../src/lib/phone';
 import { maskEmail, normalizeEmail } from '../src/lib/email';
 import { contactSchema, partySchema, txSchema } from '../src/lib/validate';
 import { CODE_RE, REFERRAL, generateCode, minAgeMs, normalizeCode, redeemEnabled, shareUrl } from '../src/lib/referral';
+import { REFRESH_RETRY_MS, classifyRefresh, provesDelivery } from '../src/lib/sessions';
 import type { Env } from '../src/env';
 
 describe('phone', () => {
@@ -131,5 +132,24 @@ describe('referral', () => {
   });
   it('redeem options cost what the rules say', () => {
     expect(REFERRAL.redeemOptions.map((o) => [o.id, o.points, o.days])).toEqual([['pro_30', 100, 30], ['pro_365', 1000, 365]]);
+  });
+});
+
+describe('refresh token rotation', () => {
+  const rotated = 1_800_000_000_500;
+  const s = { refresh_hash: 'new1', prev_refresh_hash: 'old1', rotated_at: rotated };
+
+  it('accepts the previous token until the new one was used', () => {
+    expect(classifyRefresh('new1', s, rotated)).toBe('current');
+    expect(classifyRefresh('old1', s, rotated + 3 * 3600_000)).toBe('retry');
+    expect(classifyRefresh('old1', s, rotated + REFRESH_RETRY_MS + 1)).toBe('reused');
+    expect(classifyRefresh('old1', { ...s, prev_refresh_hash: null }, rotated)).toBe('reused');
+    expect(classifyRefresh('xxxx', s, rotated)).toBe('reused');
+  });
+
+  it('knows when the phone received the new tokens', () => {
+    expect(provesDelivery(1_800_000_000, s)).toBe(true);
+    expect(provesDelivery(1_799_999_999, s)).toBe(false);
+    expect(provesDelivery(1_800_000_000, { ...s, prev_refresh_hash: null })).toBe(false);
   });
 });

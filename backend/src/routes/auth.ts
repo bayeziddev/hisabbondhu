@@ -2,10 +2,11 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppEnv } from '../env';
 import { audit } from '../lib/auth';
-import { randomToken, safeEqual, sha256Hex, signJwt, uuid } from '../lib/crypto';
+import { randomToken, sha256Hex, signJwt, uuid } from '../lib/crypto';
 import { EmailError, maskEmail, normalizeEmail, sendOtpEmail } from '../lib/email';
 import { clientIp, fail, now, readJson } from '../lib/http';
 import { OTP_TTL_MS, RESEND_AFTER_S, consumeOtp, createOtp, devCodeAllowed } from '../lib/otp';
+import { classifyRefresh, type RefreshState } from '../lib/sessions';
 import { getUser, publicUser } from '../lib/users';
 
 export const ACCESS_TTL_SECONDS = 15 * 60;
@@ -95,35 +96,43 @@ authRoutes.post('/refresh', async (c) => {
   if (!parsed) fail(401, 'invalid_refresh');
   const db = c.env.DB;
   const t = now();
-  const s = await db
-    .prepare('SELECT id, user_id, refresh_hash, expires_at, revoked_at FROM sessions WHERE id = ?')
-    .bind(parsed.sid)
-    .first<{ id: string; user_id: string; refresh_hash: string; expires_at: number; revoked_at: number | null }>();
-  if (!s || s.revoked_at || s.expires_at < t) fail(401, 'session_expired');
+  const hash = await sha256Hex(parsed.secret);
 
-  if (!safeEqual(await sha256Hex(parsed.secret), s.refresh_hash)) {
-    // A rotated (old) refresh token was reused → likely stolen. Kill the session.
-    await db.prepare('UPDATE sessions SET revoked_at = ? WHERE id = ?').bind(t, s.id).run();
-    await audit(db, 'refresh_reuse_detected', { userId: s.user_id, ip: clientIp(c) });
-    fail(401, 'session_expired');
+  // Two requests with the same token can race: the loser re-reads the session and continues as a retry.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const s = await db
+      .prepare('SELECT id, user_id, refresh_hash, prev_refresh_hash, rotated_at, expires_at, revoked_at FROM sessions WHERE id = ?')
+      .bind(parsed.sid)
+      .first<RefreshState & { id: string; user_id: string; expires_at: number; revoked_at: number | null }>();
+    if (!s || s.revoked_at || s.expires_at < t) fail(401, 'session_expired');
+
+    if (classifyRefresh(hash, s, t) === 'reused') {
+      // An old refresh token was used after its replacement was in use → likely stolen. Kill the session.
+      await db.prepare('UPDATE sessions SET revoked_at = ? WHERE id = ?').bind(t, s.id).run();
+      await audit(db, 'refresh_reuse_detected', { userId: s.user_id, ip: clientIp(c) });
+      fail(401, 'session_expired');
+    }
+
+    const user = await getUser(db, s.user_id);
+    if (!user) fail(401, 'session_expired');
+    const secret = randomToken(32);
+    const res = await db
+      .prepare(`UPDATE sessions SET refresh_hash = ?, prev_refresh_hash = ?, rotated_at = ?, last_used_at = ?, expires_at = ?
+                WHERE id = ? AND refresh_hash = ? AND revoked_at IS NULL`)
+      .bind(await sha256Hex(secret), hash, t, t, t + REFRESH_TTL_MS, s.id, s.refresh_hash)
+      .run();
+    if (res.meta.changes === 0) continue;
+    return c.json({ ...(await issueTokens(c.env, s.user_id, s.id, secret)), user: publicUser(user) });
   }
-
-  const secret = randomToken(32);
-  await db
-    .prepare('UPDATE sessions SET refresh_hash = ?, last_used_at = ?, expires_at = ? WHERE id = ?')
-    .bind(await sha256Hex(secret), t, t + REFRESH_TTL_MS, s.id)
-    .run();
-  const user = await getUser(db, s.user_id);
-  if (!user) fail(401, 'session_expired');
-  return c.json({ ...(await issueTokens(c.env, s.user_id, s.id, secret)), user: publicUser(user) });
+  return fail(429, 'rate_limited'); // never 401: the session is fine, the phone simply tries again
 });
 
 authRoutes.post('/logout', async (c) => {
   const body = await readJson(c, z.object({ refresh_token: z.string().max(300) }));
   const parsed = parseRefresh(body.refresh_token);
   if (parsed) {
-    const s = await c.env.DB.prepare('SELECT refresh_hash FROM sessions WHERE id = ?').bind(parsed.sid).first<{ refresh_hash: string }>();
-    if (s && safeEqual(await sha256Hex(parsed.secret), s.refresh_hash)) {
+    const s = await c.env.DB.prepare('SELECT refresh_hash, prev_refresh_hash, rotated_at FROM sessions WHERE id = ?').bind(parsed.sid).first<RefreshState>();
+    if (s && classifyRefresh(await sha256Hex(parsed.secret), s, now()) !== 'reused') {
       await c.env.DB.prepare('UPDATE sessions SET revoked_at = ? WHERE id = ?').bind(now(), parsed.sid).run();
     }
   }
