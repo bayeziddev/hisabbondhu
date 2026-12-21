@@ -4,6 +4,7 @@ import com.hisabbondhu.app.data.prefs.SettingsStore
 import com.hisabbondhu.app.domain.BillItem
 import com.hisabbondhu.app.domain.BookConfig
 import com.hisabbondhu.app.domain.BookList
+import com.hisabbondhu.app.domain.MessBoard
 import com.hisabbondhu.app.domain.MessRules
 import kotlinx.coroutines.flow.first
 
@@ -19,6 +20,9 @@ class BookRepository(private val settings: SettingsStore, private val onLocalCha
     suspend fun setHidden(list: BookList, key: String, hidden: Boolean) { edit { it.setHidden(list, key, hidden) } }
 
     suspend fun setMess(change: (MessRules) -> MessRules) { edit { it.copy(mess = change(it.mess)) } }
+
+    /** false when [change] had nothing to write or there is no room. */
+    suspend fun setBoard(change: (MessBoard) -> MessBoard?): Boolean = edit { config -> change(config.board)?.let { config.copy(board = it) } }
 
     suspend fun setBudget(key: String?, paisa: Long) { edit { it.setBudget(key, paisa) } }
 

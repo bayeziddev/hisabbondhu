@@ -142,6 +142,7 @@ fun MessHomeScreen(nav: NavHostController) {
                     }
                 }
             }
+            item { BoardCard(v) { nav.navigate(Routes.MESS_BOARD) } }
             item { BillsDueCard(nav) }
             v.current.of(v.me)?.let { mine ->
                 item {

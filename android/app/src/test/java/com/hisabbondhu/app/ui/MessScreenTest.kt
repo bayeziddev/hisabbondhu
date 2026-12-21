@@ -218,6 +218,52 @@ class MessScreenTest {
         shot("member-more")
     }
 
+    @Test fun boardAndItsReminders() {
+        org.robolectric.Shadows.shadowOf(context as android.app.Application).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        val (manager, rahim, _) = mess()
+        showApp()
+        tab("more")
+        tap("nav_mess_board")
+        waitTag("notice_text")
+        compose.onNodeWithTag("notice_text").performTextInput("শুক্রবার বিশেষ খাবার")
+        compose.onNodeWithTag("notice_add").performClick()
+        waitFor("আজ")
+        compose.onNodeWithTag("list_text").performScrollTo().performTextInput("চাল ৫ কেজি, ডিম, তেল")
+        compose.onNodeWithTag("list_add").performClick()
+        waitTag("list_item")
+        compose.onAllNodesWithTag("list_item").onFirst().performScrollTo().performClick()
+        compose.onNodeWithTag("turns_fill").performScrollTo().performClick()
+        until { runBlocking { c.mess.view.first().board.let { it.turns.size == 14 && it.toBuy.size == 2 && it.notices.size == 1 } } }
+        shot("board")
+        compose.onNode(androidx.compose.ui.test.hasContentDescription("পেছনে")).performClick()
+        tab("home")
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasTestTag("board_card"))
+        shot("home-board")
+
+        // The same book on Rahim's phone, with the turn tomorrow and rent due today.
+        val nm = context.getSystemService(android.app.NotificationManager::class.java)
+        fun told() = org.robolectric.Shadows.shadowOf(nm).allNotifications
+            .map { it.extras.getCharSequence("android.title").toString() + "|" + it.extras.getCharSequence("android.text") }.also { nm.cancelAll() }
+        runBlocking {
+            c.book.setBoard { it.setTurn(today.toEpochDay() + 1, rahim, today.toEpochDay()).copy(rentDay = today.dayOfMonth.coerceAtMost(28)) }
+            c.settings.updateBook(c.settings.openFile()) { it.copy(role = "viewer", me = rahim) }
+            nm.cancelAll()
+            com.hisabbondhu.app.sync.MessReminders.newNotices(context, c)
+            assertTrue("শুক্রবার বিশেষ খাবার" in told().single())
+            com.hisabbondhu.app.sync.MessReminders.newNotices(context, c)
+            assertEquals(emptyList<String>(), told()) // once only
+            androidx.work.testing.TestListenableWorkerBuilder<com.hisabbondhu.app.sync.MessEveningWorker>(context).build().doWork()
+            assertTrue("ডিম, তেল" in told().single())
+            c.settings.updateBook(c.settings.openFile()) { it.copy(me = manager) } // owes 7,787 with this month's rent
+            androidx.work.testing.TestListenableWorkerBuilder<com.hisabbondhu.app.sync.MessEveningWorker>(context).build().doWork()
+            assertEquals(emptyList<String>(), told())
+            if (today.dayOfMonth <= 28) {
+                androidx.work.testing.TestListenableWorkerBuilder<com.hisabbondhu.app.sync.ReminderWorker>(context).build().doWork()
+                assertTrue("৳" in told().single())
+            }
+        }
+    }
+
     @Test fun mealEditorForAWeekAway() {
         val (_, rahim, _) = mess()
         val v = runBlocking { c.mess.view.first() }

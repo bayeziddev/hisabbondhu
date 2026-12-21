@@ -49,6 +49,12 @@ class SyncScheduler(context: Context) {
             .setInitialDelay(Dates.untilNext(hour = 9), TimeUnit.MILLISECONDS)
             .build()
         wm.enqueueUniquePeriodicWork(WORK_REMINDERS, ExistingPeriodicWorkPolicy.KEEP, reminders)
+
+        // At 8 in the evening: whose turn it is to shop tomorrow.
+        val evening = PeriodicWorkRequestBuilder<MessEveningWorker>(1, TimeUnit.DAYS)
+            .setInitialDelay(Dates.untilNext(hour = 20), TimeUnit.MILLISECONDS)
+            .build()
+        wm.enqueueUniquePeriodicWork(WORK_MESS_EVENING, ExistingPeriodicWorkPolicy.KEEP, evening)
     }
 
     /** true while a sync job is actively running. */
@@ -65,6 +71,7 @@ class SyncScheduler(context: Context) {
         private const val WORK_SYNC_NOW = "sync-now"
         private const val WORK_SYNC_PERIODIC = "sync-periodic"
         private const val WORK_REMINDERS_OLD = "due-reminders"
+        private const val WORK_MESS_EVENING = "mess-evening"
         private const val WORK_REMINDERS = "due-reminders-morning"
     }
 }

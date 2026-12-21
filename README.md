@@ -112,12 +112,13 @@ money lent or borrowed. Works with no internet and syncs automatically when onli
 | `domain/Book.kt` | What the account is (`BookKind`: shop / personal / mess) and its own lists (`BookConfig`: categories, income sources, family members; added and hidden items; budgets; monthly bills) |
 | `domain/Plan.kt` | `BudgetUse` (80% / 100% levels) and `BillItem` (monthly bill: due date, next month, when to remind) |
 | `domain/Mess.kt` | Mess accounts, pure and tested: `MessRules` (month start, meal weights, cutoff, closed months), `MemberInfo`, `DayMeals`, `Split`, `MessBook` (meal rate, shares to the last paisa, balances month by month, cash in hand) |
+| `domain/MessBoard.kt` | Notices, shopping list, turns to shop and rent day of a mess; kept in `businesses.config` with limits that fit 20,000 characters |
 | `domain/Memo.kt` | Several products in one entry: spread the paid money, merge the rows, receipt number |
 | `data/local/` | Room: `AppDatabase` (v4 + migrations), `BookDatabases` (one database file per book), `Entities` (parties, products, transactions, meals), `LedgerDao` |
 | `data/prefs/SettingsStore.kt` | DataStore: language, every book on the phone (`BookSlot`: profile incl. kind and lists, database file, sync cursors; role in a shared mess; one is open), auth tokens, reminders, app lock (hashed PIN), referral codes, last review request |
 | `data/remote/` | `HisabApi` (Retrofit endpoints), `Network` (OkHttp, auth, `apiErrorCode()`), `TokenAuthenticator` (token refresh; only a 401 from `/refresh` signs out), `dto/Dtos.kt` |
 | `data/repo/` | `AuthRepository`, `BooksRepository` (add, open, delete a book), `BookRepository` (own lists, budgets, monthly bills, mess rules), `MessRepository` (accounts of the open mess, meals, roles, requests, proposals), `BackupRepository` (JSON backup file: write, check, restore what is missing), `AppLock` (PIN check, waiting after wrong PINs, 30-second rule), `UsageStats` (counts of used features and the last crash, sent once a day unless switched off), `LedgerRepository`, `SyncEngine` (push/pull of every book; finds books made or deleted on another phone), `ReferralRepository`, `Mappers` |
-| `sync/` | `SyncWorker` (WorkManager sync), `SyncScheduler`, `ReminderWorker` (daily due reminders), `ConnectivityObserver` |
+| `sync/` | `SyncWorker` (WorkManager sync), `SyncScheduler`, `ReminderWorker` (daily due reminders), `MessReminders` (turn to shop at 8 pm, rent, new notices; all from the synced book, no push server), `ConnectivityObserver` |
 | `ui/nav/AppNav.kt` | Navigation graph + `Routes`; `LockedAppRoot` shows the lock screen in place of the app |
 | `ui/screens/…` | Screens (see [routes](#screens-and-routes)) |
 | `ui/components/Components.kt` | Shared UI: `AppTopBar`, `SectionCard`, `NavRow`, `AmountField`, `ConfirmDialog`, `SyncChip`… |
@@ -293,6 +294,7 @@ One file per book: `hisabbondhu.db` (the first) and `hisabbondhu-<book id>.db`. 
 | `products` · `product/{id}` · `productEdit?id` | `products/ProductsScreen` · `ProductDetailScreen` · `ProductEditScreen` |
 | `txNew/{type}?partyId&productId&billId&category` · `tx/{id}` · `transactions` | `tx/TxEntryScreen` (+ `TxEntryViewModel`; several products, receipt after saving) · `TxDetailScreen` (whole memo, receipt PDF) · `TransactionsScreen`; mess: `mess/MessEntryScreen` (bazar, deposit, refund, other costs; a member sends a proposal) |
 | `meals` | `mess/MealsScreen` — one day, or the month as a table; meals off for several days, guests |
+| `messBoard` | `mess/MessBoardScreen` — notices, shopping list, turns to shop, last day for rent |
 | `messRules` | `mess/MessRulesScreen` — meal weights, start of the month, cutoff, join code, report |
 | `reports` | `reports/ReportsScreen`; personal book: `reports/PersonalReportScreen` (month, categories, members, PDF); mess: `mess/MessMonthScreen` (accounts of a month, close it, PDF, picture for the group, all months) |
 | `more` | `more/MoreScreen` (+ `RestoreBackup`: pick a backup file and add what is missing) |

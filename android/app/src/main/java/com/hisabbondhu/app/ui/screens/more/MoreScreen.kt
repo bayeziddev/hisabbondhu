@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.Chat
@@ -140,6 +141,8 @@ fun MoreScreen(nav: NavHostController) {
             if (book.mess) {
                 item {
                     SectionCard(title = stringResource(R.string.kind_mess), contentPadding = PaddingValues(vertical = 8.dp)) {
+                        NavRow(Icons.Rounded.Campaign, stringResource(R.string.mess_board), stringResource(R.string.mess_board_desc), tag = "nav_mess_board") { nav.navigate(Routes.MESS_BOARD) }
+                        RowDivider()
                         NavRow(Icons.Rounded.Rule, stringResource(R.string.mess_rules), stringResource(R.string.mess_rules_desc), tag = "nav_mess_rules") { nav.navigate(Routes.MESS_RULES) }
                         book.me?.let { me ->
                             RowDivider()

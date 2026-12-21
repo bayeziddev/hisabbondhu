@@ -38,6 +38,7 @@ data class BookConfig(
     val budgetTotal: Long = 0,
     val bills: List<BillItem> = emptyList(),
     val mess: MessRules = MessRules(),
+    val board: MessBoard = MessBoard(),
 ) {
     fun own(list: BookList): List<BookItem> = when (list) {
         BookList.EXPENSE -> expense

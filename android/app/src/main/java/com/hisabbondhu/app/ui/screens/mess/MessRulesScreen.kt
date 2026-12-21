@@ -95,7 +95,7 @@ fun MessRulesScreen(nav: NavHostController) {
                 Text(stringResource(R.string.mess_cutoff_help), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     CUTOFFS.forEach { h ->
-                        FilterChip(rules.cutoff == h, { set { it.copy(cutoff = h) } }, { Text(stringResource(R.string.mess_hour, num(h - 12))) }, enabled = v.manager)
+                        FilterChip(rules.cutoff == h, { set { it.copy(cutoff = h) } }, { Text(stringResource(if (h < 20) R.string.mess_hour_evening else R.string.mess_hour, num(h - 12))) }, enabled = v.manager)
                     }
                 }
             }

@@ -33,6 +33,7 @@ TYPES = {
     "PSL_OTHER":        ("PSL_DATA_TYPES_FINANCIAL", True, [APP]),          # shop, personal and mess ledger records
     "PSL_CONTACTS":     ("PSL_DATA_TYPES_CONTACTS", False, [APP]),           # customers, suppliers, shops, lend/borrow people, mess members
     "PSL_OTHER_APP_ACTIVITY": ("PSL_DATA_TYPES_APP_ACTIVITY", False, [APP, SECURITY]),  # referral codes, Hisab points, mess join requests
+    "PSL_USER_GENERATED_CONTENT": ("PSL_DATA_TYPES_APP_ACTIVITY", False, [APP]),       # mess notices and shopping list
     "PSL_USER_INTERACTION": ("PSL_DATA_TYPES_APP_ACTIVITY", False, [ANALYTICS]),       # usage totals, can be turned off
     "PSL_CRASH_LOGS":   ("PSL_DATA_TYPES_APP_PERFORMANCE", False, [ANALYTICS]),       # crash reports, same switch
     "PSL_OTHER_MESSAGES": ("PSL_DATA_TYPES_EMAIL_AND_TEXT", False, [DEV_COMMS]),  # contact-form messages

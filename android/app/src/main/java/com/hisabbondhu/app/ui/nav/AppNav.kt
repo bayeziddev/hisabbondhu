@@ -66,6 +66,7 @@ import com.hisabbondhu.app.ui.screens.mess.MembersScreen
 import com.hisabbondhu.app.ui.screens.mess.MessEntryScreen
 import com.hisabbondhu.app.ui.screens.mess.MessHomeScreen
 import com.hisabbondhu.app.ui.screens.mess.MessMonthScreen
+import com.hisabbondhu.app.ui.screens.mess.MessBoardScreen
 import com.hisabbondhu.app.ui.screens.mess.MessRulesScreen
 import com.hisabbondhu.app.ui.screens.more.AccountScreen
 import com.hisabbondhu.app.ui.screens.more.ContactScreen
@@ -137,6 +138,7 @@ object Routes {
 
     const val MEALS = "meals"
     const val MESS_RULES = "messRules"
+    const val MESS_BOARD = "messBoard"
     const val LISTS = "lists"
     const val BUDGET = "budget"
     const val BILLS = "bills"
@@ -322,6 +324,7 @@ private fun BookNav(book: Book) {
                 BusinessSetupScreen(newBook = true, joinMess = it.arguments?.getBoolean("join") == true, onDone = { nav.popBackStack() })
             }
             composable(Routes.MESS_RULES) { MessRulesScreen(nav) }
+            composable(Routes.MESS_BOARD) { MessBoardScreen(nav) }
             composable(Routes.LISTS) { ListsScreen(nav) }
             composable(Routes.BUDGET) { BudgetScreen(nav) }
             composable(Routes.BILLS) { BillsScreen(nav) }

@@ -23,6 +23,7 @@ import com.hisabbondhu.app.domain.BookConfig
 import com.hisabbondhu.app.domain.BookRole
 import com.hisabbondhu.app.domain.DayMeals
 import com.hisabbondhu.app.domain.MemberInfo
+import com.hisabbondhu.app.domain.MessBoard
 import com.hisabbondhu.app.domain.MessBook
 import com.hisabbondhu.app.domain.MessMember
 import com.hisabbondhu.app.domain.MessMonth
@@ -40,6 +41,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -51,6 +53,7 @@ data class MessView(
     /** The member this account is. */
     val me: String?,
     val rules: MessRules,
+    val board: MessBoard,
     val people: List<PartyEntity>,
     val members: List<MessMember>,
     val book: MessBook,
@@ -178,6 +181,12 @@ class MessRepository(
     }
 
     companion object {
+        /** The accounts of a book as they are now, for reminders. */
+        suspend fun load(db: AppDatabase, slot: BookSlot): MessView {
+            val dao = db.dao()
+            return build(slot, dao.observeMembers().first(), dao.allTx(), dao.allMeals(), Dates.localDate(Dates.now()).toEpochDay())
+        }
+
         /** The manager is a member too. Written before the first sync, which tells the server who it is. */
         suspend fun addManager(db: AppDatabase, settings: SettingsStore, file: String, auth: AuthState) {
             val now = Dates.now()
@@ -191,7 +200,8 @@ class MessRepository(
         }
 
         fun build(slot: BookSlot, people: List<PartyEntity>, txs: List<TxEntity>, meals: List<MealEntity>, today: Long): MessView {
-            val rules = BookConfig.parse(slot.profile.config).mess
+            val config = BookConfig.parse(slot.profile.config)
+            val rules = config.mess
             val members = people.map { it.toMember() }
             val book = MessBook(
                 rules, members, txs.map { it.toMessTx() },
@@ -199,7 +209,7 @@ class MessRepository(
                 slot.profile.openingCashPaisa, today,
             )
             return MessView(
-                slot.profile.name, BookRole.of(slot.role), slot.me, rules, people, members, book, book.months(rules.monthOf(today)), today,
+                slot.profile.name, BookRole.of(slot.role), slot.me, rules, config.board, people, members, book, book.months(rules.monthOf(today)), today,
             )
         }
     }
