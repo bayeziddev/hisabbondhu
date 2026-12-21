@@ -53,3 +53,25 @@ base64 -w0 hisabbondhu-upload.jks   # macOS: base64 -i hisabbondhu-upload.jks
 | `SMS_PROVIDER` | `bulksmsbd` or `sslwireless` (later) | API |
 | `PHONE_OTP_ENABLED` | `false` now, `true` when SMS is paid for | API |
 | `SUPPORT_WHATSAPP` | `8801519601517` | Android build (Contact screen) |
+
+## 4. Google Play release (manual workflow)
+
+`play-release.yml` runs only when someone presses **Run workflow**. Set up once:
+
+1. **Google Cloud** (project of the service account): *Google Play Android Developer API* enabled.
+   (*Play Developer Reporting API* is for vitals; releases do not use it.)
+2. **Service account → Keys → Add key → Create new key → JSON.** The file downloads once.
+3. **Play Console → Users and permissions → Invite new users** → the service account's email → *App permissions* → HisabBondhu:
+   - *View app information (read-only)*
+   - *Release apps to testing tracks*
+   - *Release to production, exclude devices, and use Play App Signing* (only when you want `production` from GitHub)
+4. **GitHub → Settings → Environments → New environment** → `google-play`:
+   - *Deployment branches*: only `main`; *Required reviewers*: yourself (every run then waits for your approval)
+   - *Environment secret* `PLAY_SERVICE_ACCOUNT_JSON` = the whole content of the JSON file
+5. Run the workflow with `check`. It reads the tracks, publishes nothing and says what is missing.
+
+The key is a password: never commit it or send it in a chat; delete the downloaded file afterwards.
+If it leaks, delete the key in Google Cloud and make a new one. Google recommends keyless access
+(Workload Identity Federation) over key files; we can move to it later.
+
+If a change is already in review at Google, `internal` and `production` stop instead of cancelling that review.
