@@ -94,6 +94,14 @@ class AuthRepository(
     suspend fun pendingCount(): Int = db.dao().pendingCounts().total
 
     /** Logs out and removes this shop's data from the phone (the cloud copy stays safe). */
+
+    /** Forgotten app-lock PIN: the email code is needed again. The entries stay on the phone, as when a session ends. */
+    suspend fun signInAgain() {
+        val refresh = settings.currentAuth().refreshToken
+        settings.clearLockAndSession()
+        if (refresh != null) runCatching { network.api.logout(RefreshRequest(refresh)) }
+    }
+
     suspend fun logout() {
         val refresh = settings.currentAuth().refreshToken
         if (refresh != null) runCatching { network.api.logout(RefreshRequest(refresh)) }

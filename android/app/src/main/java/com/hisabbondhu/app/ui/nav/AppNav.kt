@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -35,6 +36,7 @@ import androidx.navigation.navArgument
 import com.hisabbondhu.app.AppContainer
 import com.hisabbondhu.app.R
 import com.hisabbondhu.app.data.prefs.BusinessProfile
+import com.hisabbondhu.app.data.prefs.LockSettings
 import com.hisabbondhu.app.domain.PartyType
 import com.hisabbondhu.app.domain.TxType
 import com.hisabbondhu.app.ui.Book
@@ -43,6 +45,8 @@ import com.hisabbondhu.app.ui.appContainer
 import com.hisabbondhu.app.ui.screens.home.HomeScreen
 import com.hisabbondhu.app.ui.screens.home.PersonalHomeScreen
 import com.hisabbondhu.app.ui.screens.lists.ListsScreen
+import com.hisabbondhu.app.ui.screens.lock.AppLockScreen
+import com.hisabbondhu.app.ui.screens.lock.LockScreen
 import com.hisabbondhu.app.ui.screens.more.AccountScreen
 import com.hisabbondhu.app.ui.screens.more.ContactScreen
 import com.hisabbondhu.app.ui.screens.more.DeleteDataScreen
@@ -101,6 +105,7 @@ object Routes {
     const val TRANSACTIONS = "transactions"
     const val BUSINESS = "business"
     const val LISTS = "lists"
+    const val APP_LOCK = "appLock"
     const val ACCOUNT = "account"
     const val PROFILE = "profile"
     const val CONTACT = "contact"
@@ -119,6 +124,17 @@ private val tabs = listOf(
     Tab(Routes.REPORTS, R.string.nav_reports, Icons.Rounded.BarChart),
     Tab(Routes.MORE, R.string.nav_more, Icons.Rounded.MoreHoriz),
 )
+
+/** The app, or the lock screen in its place. What was open (and half written) is still there after unlocking. */
+@Composable
+fun LockedAppRoot(container: AppContainer, start: StartState, lock: LockSettings) {
+    val app = rememberSaveableStateHolder()
+    if (start == StartState.Main && lock.on && !container.appLock.unlocked) {
+        LockScreen(lock.biometric)
+    } else {
+        app.SaveableStateProvider("app") { AppRoot(container, start) }
+    }
+}
 
 @Composable
 fun AppRoot(container: AppContainer, start: StartState) {
@@ -214,6 +230,7 @@ private fun BookNav(book: Book) {
 
             composable(Routes.BUSINESS) { BusinessSetupScreen(editMode = true, onDone = { nav.popBackStack() }) }
             composable(Routes.LISTS) { ListsScreen(nav) }
+            composable(Routes.APP_LOCK) { AppLockScreen(nav) }
             composable(Routes.ACCOUNT) { AccountScreen(nav) }
             composable(Routes.PROFILE) { ProfileScreen(editMode = true, onDone = { nav.popBackStack() }) }
             composable(Routes.CONTACT) { ContactScreen(nav) }

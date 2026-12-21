@@ -106,19 +106,19 @@ money lent or borrowed. Works with no internet and syncs automatically when onli
 | `domain/Book.kt` | What the account is (`BookKind`: shop / personal / mess) and its own lists (`BookConfig`: categories, income sources, family members; added and hidden items) |
 | `domain/Memo.kt` | Several products in one entry: spread the paid money, merge the rows, receipt number |
 | `data/local/` | Room: `AppDatabase` (v3 + migrations), `Entities` (parties, products, transactions), `LedgerDao` |
-| `data/prefs/SettingsStore.kt` | DataStore: language, business profile (incl. book kind and lists), auth tokens, sync cursors, reminders, referral codes, last review request |
+| `data/prefs/SettingsStore.kt` | DataStore: language, business profile (incl. book kind and lists), auth tokens, sync cursors, reminders, app lock (hashed PIN), referral codes, last review request |
 | `data/remote/` | `HisabApi` (Retrofit endpoints), `Network` (OkHttp, auth, `apiErrorCode()`), `TokenAuthenticator` (token refresh; only a 401 from `/refresh` signs out), `dto/Dtos.kt` |
-| `data/repo/` | `AuthRepository`, `BookRepository` (book kind + own lists), `LedgerRepository`, `SyncEngine` (push/pull), `ReferralRepository`, `Mappers` |
+| `data/repo/` | `AuthRepository`, `BookRepository` (book kind + own lists), `AppLock` (PIN check, waiting after wrong PINs, 30-second rule), `LedgerRepository`, `SyncEngine` (push/pull), `ReferralRepository`, `Mappers` |
 | `sync/` | `SyncWorker` (WorkManager sync), `SyncScheduler`, `ReminderWorker` (daily due reminders), `ConnectivityObserver` |
-| `ui/nav/AppNav.kt` | Navigation graph + `Routes` |
+| `ui/nav/AppNav.kt` | Navigation graph + `Routes`; `LockedAppRoot` shows the lock screen in place of the app |
 | `ui/screens/…` | Screens (see [routes](#screens-and-routes)) |
 | `ui/components/Components.kt` | Shared UI: `AppTopBar`, `SectionCard`, `NavRow`, `AmountField`, `ConfirmDialog`, `SyncChip`… |
 | `ui/BookUi.kt` | `LocalBook` and the words, category names and icons for the current book kind |
 | `ui/Labels.kt` | `num()`, `date()`, `money()` helpers (Bangla digits) |
 | `ui/theme/` | Colours, typography, theme |
-| `util/` | `Share` (WhatsApp/SMS/email/Play links, **`PLAY_PACKAGE`**), `PdfStatement`, `PdfReceipt` (sale receipt), `PdfMonthReport` (personal month report), `Review` (Play In-App Review + when to ask), `Exporter` (CSV/JSON), `Messages` (reminder texts), `InstallReferrer`, `ReferralCode` |
+| `util/` | `Share` (WhatsApp/SMS/email/Play links, **`PLAY_PACKAGE`**), `PdfStatement`, `PdfReceipt` (sale receipt), `PdfMonthReport` (personal month report), `Review` (Play In-App Review + when to ask), `Exporter` (CSV/JSON), `Messages` (reminder texts), `InstallReferrer`, `ReferralCode`, `Biometric` (fingerprint/face prompt) |
 
-Other Android folders: `app/src/test/` (JVM tests: rules, token refresh, and with Robolectric the real Room database + upgrades from version 1, sale screen, receipt, personal book screens and month PDF), `app/schemas/` (exported Room schemas — commit every new version), `app/src/androidTest/` (`ScreenshotTour`, `GuideTour` UI tours + `DemoData`),
+Other Android folders: `app/src/test/` (JVM tests: rules, token refresh, and with Robolectric the real Room database + upgrades from version 1, sale screen, receipt, personal book screens and month PDF, app lock), `app/schemas/` (exported Room schemas — commit every new version), `app/src/androidTest/` (`ScreenshotTour`, `GuideTour` UI tours + `DemoData`),
 `tools/` (`strings_source.py` + `gen_strings.py`, `screenshot-tour.sh`, `guide-tour.sh`), `gradle/libs.versions.toml` (dependency versions).
 
 ---
@@ -255,6 +255,7 @@ Apply locally: `cd backend && npx wrangler d1 migrations apply hisabbondhu --loc
 | `more` | `more/MoreScreen` |
 | `lists` | `lists/ListsScreen` — own categories, income sources, family members (+ `CategoryComponents`) |
 | `business` · `profile` · `account` | `BusinessSetupScreen` (edit) · `ProfileScreen` (edit) · `more/AccountScreen` |
+| `appLock` | `lock/AppLockScreen` (settings); the lock itself is `lock/LockScreen` + `PinPad` |
 | `referral` | `more/ReferralScreen` |
 | `contact` · `deleteData` · `legal/{page}` | `more/ContactScreen` · `DeleteDataScreen` · `LegalScreen` (bundled website pages) |
 
@@ -262,7 +263,7 @@ Apply locally: `cd backend && npx wrangler d1 migrations apply hisabbondhu --loc
 - `applicationId = "com.hisabbondhu.myapp"`, `namespace = "com.hisabbondhu.app"`, minSdk 24, targetSdk 36, `versionCode` = CI run number.
 - `BuildConfig`: `API_BASE_URL`, `WEBSITE_URL`, `SUPPORT_EMAIL`, `SUPPORT_WHATSAPP` (from CI env / defaults in `app/build.gradle.kts`).
 - The website's legal pages are copied into the APK at build time (`CopyLegalPagesTask`) so they open offline.
-- Main libraries: Compose BOM, Room, WorkManager, DataStore, Retrofit + kotlinx-serialization, OkHttp, Play Install Referrer, Play In-App Review. Tests: Robolectric, Compose UI test, MockWebServer.
+- Main libraries: Compose BOM, Room, WorkManager, DataStore, Retrofit + kotlinx-serialization, OkHttp, Play Install Referrer, Play In-App Review, AndroidX Biometric. Tests: Robolectric, Compose UI test, MockWebServer.
 
 ---
 

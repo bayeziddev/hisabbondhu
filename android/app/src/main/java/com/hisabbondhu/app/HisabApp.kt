@@ -1,6 +1,9 @@
 package com.hisabbondhu.app
 
 import android.app.Application
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
 import com.hisabbondhu.app.sync.Notifications
 
 open class HisabApp : Application() {
@@ -12,5 +15,9 @@ open class HisabApp : Application() {
         container = AppContainer(this)
         Notifications.createChannels(this)
         container.scheduler.schedulePeriodic()
+        ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onStart(owner: LifecycleOwner) = container.appLock.onAppShown()
+            override fun onStop(owner: LifecycleOwner) = container.appLock.onAppHidden()
+        })
     }
 }

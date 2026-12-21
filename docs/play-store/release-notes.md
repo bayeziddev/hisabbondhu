@@ -19,6 +19,7 @@ Contains everything in 1.1.0 below (1.1.0 was not published).
 • নতুন: ব্যক্তিগত ও পরিবারের খাতা — আয়, খরচ, কার জন্য খরচ
 • কোন দোকানে কত বাকি আর ধার দেওয়া-নেওয়ার হিসাব
 • নিজের খাত যোগ করুন, মাসের রিপোর্ট ও PDF দেখুন
+• PIN বা আঙুলের ছাপ দিয়ে অ্যাপ লক
 • দোকান: এক বিক্রিতে একাধিক পণ্য, কাস্টমারকে PDF রসিদ
 • দুর্বল ইন্টারনেটে নিজে থেকে লগআউট হওয়া ঠিক হয়েছে
 • ব্যাকআপ আরও নির্ভরযোগ্য
@@ -28,6 +29,7 @@ Update 1.2.0
 • New: personal and family accounts – income, spending and who it was for
 • Track what you owe each shop, and money lent or borrowed
 • Add your own categories; monthly report with PDF
+• Lock the app with a PIN or fingerprint
 • Shops: several products in one sale, PDF receipts
 • Fixed being signed out on weak internet
 • More reliable backup

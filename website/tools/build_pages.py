@@ -4,8 +4,8 @@
 Pages: index, privacy, terms, your-rights, data-deletion, contact, 404."""
 import os
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-EFFECTIVE_BN = "২৭ নভেম্বর ২০২৬"
-EFFECTIVE_EN = "27 November 2026"
+EFFECTIVE_BN = "২১ ডিসেম্বর ২০২৬"
+EFFECTIVE_EN = "21 December 2026"
 
 HEAD = """<!doctype html>
 <html lang="bn" data-lang="bn">
@@ -178,6 +178,7 @@ PRIV_BN = f"""
 <li>প্রতিটি ব্যবসার তথ্য আলাদা রাখা হয় (tenant isolation) — অন্য কেউ আপনার হিসাব দেখতে পারে না।</li>
 <li>OTP অনুরোধ ও ভুল চেষ্টার সীমা, অপব্যবহার রোধে রেট লিমিট।</li>
 <li>লেনদেন মুছে ফেলা যায় না, শুধু বাতিল হিসাব যোগ হয় — হিসাবের অডিট ট্রেইল থাকে।</li>
+<li>চাইলে PIN দিয়ে অ্যাপ লক করা যায়। PIN শুধু আপনার ফোনে হ্যাশ করে রাখা হয়, আমাদের কাছে আসে না। আঙুলের ছাপ বা মুখ ফোন নিজে মেলায়; অ্যাপ শুধু জানে মিলেছে কি না।</li>
 </ul>
 <p>কোনো ব্যবস্থাই ১০০% নিরাপদ নয়; নিরাপত্তা ঘটনা ঘটলে আমরা যুক্তিসঙ্গত সময়ের মধ্যে আক্রান্ত ব্যবহারকারীদের জানাবো।</p>
 
@@ -203,7 +204,7 @@ PRIV_BN = f"""
 <p>তথ্য দেখা, সংশোধন, এক্সপোর্ট (CSV/JSON), মুছে ফেলা ও সম্মতি প্রত্যাহারের অধিকার আছে। বিস্তারিত: <a href="your-rights.html">আপনার অধিকার</a>।</p>
 
 <h2>৯. শিশুদের গোপনীয়তা</h2>
-<p>এই অ্যাপ ব্যবসা পরিচালনাকারী প্রাপ্তবয়স্কদের জন্য। আমরা জেনেশুনে ১৮ বছরের কম বয়সী কারো তথ্য সংগ্রহ করি না। এমন তথ্য পেলে মুছে ফেলবো।</p>
+<p>এই অ্যাপ ব্যবসা বা নিজের ও পরিবারের হিসাব রাখেন এমন প্রাপ্তবয়স্কদের জন্য। আমরা জেনেশুনে ১৮ বছরের কম বয়সী কারো তথ্য সংগ্রহ করি না। এমন তথ্য পেলে মুছে ফেলবো।</p>
 
 <h2>১০. পরিবর্তন</h2>
 <p>নীতিতে বড় পরিবর্তন হলে অ্যাপ বা ওয়েবসাইটে জানানো হবে এবং কার্যকর তারিখ হালনাগাদ করা হবে।</p>
@@ -271,6 +272,7 @@ Anyone whose details are in a mess can ask the manager, or us, to remove their n
 <li>Each business's data is isolated (tenant isolation) — nobody else can access your ledger.</li>
 <li>Limits on OTP requests and wrong attempts; rate limiting against abuse.</li>
 <li>Transactions cannot be deleted, only reversed — keeping an audit trail of your accounts.</li>
+<li>You can lock the app with a PIN. The PIN is kept only on your phone, as a hash, and is never sent to us. Fingerprint or face is checked by the phone itself; the app only learns whether it matched.</li>
 </ul>
 <p>No system is 100% secure; if a security incident affects you, we will notify you within a reasonable time.</p>
 
@@ -297,7 +299,7 @@ Server data is deleted immediately; automatic backup copies expire within 30 day
 <p>You can access, correct, export (CSV/JSON), and delete your data, and withdraw consent. Details: <a href="your-rights.html">Your rights</a>.</p>
 
 <h2>9. Children</h2>
-<p>The app is intended for adults running a business. We do not knowingly collect information from anyone under 18 and will delete it if we learn of it.</p>
+<p>The app is intended for adults who keep business, personal or family accounts. We do not knowingly collect information from anyone under 18 and will delete it if we learn of it.</p>
 
 <h2>10. Changes</h2>
 <p>If we make material changes, we will announce them in the app or on this website and update the effective date.</p>

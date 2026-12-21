@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -54,6 +55,11 @@ data class SyncInfo(
     val lastError: String? = null,
 )
 
+/** App lock of this phone. [pin] is a salted hash (null = lock off). */
+data class LockSettings(val pin: String? = null, val biometric: Boolean = false, val fails: Int = 0, val waitUntil: Long = 0) {
+    val on: Boolean get() = pin != null
+}
+
 data class SyncCursors(val parties: Long = 0, val products: Long = 0, val transactions: Long = 0)
 
 class SettingsStore(private val context: Context) : TokenStore {
@@ -89,6 +95,11 @@ class SettingsStore(private val context: Context) : TokenStore {
         val cursorParties = longPreferencesKey("cursor_parties")
         val cursorProducts = longPreferencesKey("cursor_products")
         val cursorTx = longPreferencesKey("cursor_tx")
+
+        val lockPin = stringPreferencesKey("lock_pin")
+        val lockBiometric = booleanPreferencesKey("lock_biometric")
+        val lockFails = intPreferencesKey("lock_fails")
+        val lockWaitUntil = longPreferencesKey("lock_wait_until")
 
         val remindersEnabled = booleanPreferencesKey("reminders_enabled")
         val reviewAskedAt = longPreferencesKey("review_asked_at")
@@ -136,6 +147,35 @@ class SettingsStore(private val context: Context) : TokenStore {
     val syncInfo: Flow<SyncInfo> = data.map { SyncInfo(it[K.lastSyncAt], it[K.lastSyncError]) }.distinctUntilChanged()
 
     val remindersEnabled: Flow<Boolean> = data.map { it[K.remindersEnabled] ?: true }.distinctUntilChanged()
+
+    val lock: Flow<LockSettings> = data.map {
+        LockSettings(it[K.lockPin], it[K.lockBiometric] ?: false, it[K.lockFails] ?: 0, it[K.lockWaitUntil] ?: 0L)
+    }.distinctUntilChanged()
+
+    suspend fun setLockPin(hash: String) = context.dataStore.edit {
+        it[K.lockPin] = hash
+        it.remove(K.lockFails); it.remove(K.lockWaitUntil)
+    }
+
+    suspend fun setLockBiometric(on: Boolean) = context.dataStore.edit { it[K.lockBiometric] = on }
+
+    suspend fun setLockTries(fails: Int, waitUntil: Long) = context.dataStore.edit {
+        it[K.lockFails] = fails
+        it[K.lockWaitUntil] = waitUntil
+    }
+
+    suspend fun clearLock() = context.dataStore.edit { it.removeLock() }
+
+    /** Forgotten PIN: the lock and the session go in one step, so the app is never open without either. Data stays. */
+    suspend fun clearLockAndSession() = context.dataStore.edit {
+        it.removeLock()
+        it.remove(K.accessToken); it.remove(K.refreshToken)
+        it.remove(K.lastSyncError)
+    }
+
+    private fun MutablePreferences.removeLock() {
+        remove(K.lockPin); remove(K.lockBiometric); remove(K.lockFails); remove(K.lockWaitUntil)
+    }
 
     suspend fun setLanguageChosen() = context.dataStore.edit { it[K.languageChosen] = true }
 

@@ -42,6 +42,7 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
             receivable = due.sumOf { maxOf(it.receivablePaisa, 0) },
             payable = due.sumOf { maxOf(-it.receivablePaisa, 0) },
             kind = kind,
+            hideAmounts = container.settings.lock.first().on,
         )
         return Result.success()
     }
@@ -77,7 +78,7 @@ object Notifications {
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
             PackageManager.PERMISSION_GRANTED
 
-    fun showDueReminder(app: Context, count: Int, receivable: Long, payable: Long = 0, kind: BookKind = BookKind.SHOP) {
+    fun showDueReminder(app: Context, count: Int, receivable: Long, payable: Long = 0, kind: BookKind = BookKind.SHOP, hideAmounts: Boolean = false) {
         if (!canNotify(app)) return
         val context = localized(app)
         val bengali = context.resources.configuration.locales[0].language == "bn"
@@ -93,7 +94,8 @@ object Notifications {
             .setSmallIcon(R.drawable.ic_stat_notify)
             .setContentTitle(context.getString(if (personal) R.string.notif_personal_title else R.string.notif_due_title, countText))
             .setContentText(
-                if (personal) context.getString(R.string.notif_personal_text, Money.format(receivable, bengali), Money.format(payable, bengali))
+                if (hideAmounts) context.getString(R.string.notif_locked_text)
+                else if (personal) context.getString(R.string.notif_personal_text, Money.format(receivable, bengali), Money.format(payable, bengali))
                 else context.getString(R.string.notif_due_text, Money.format(receivable, bengali)),
             )
             .setContentIntent(pending)

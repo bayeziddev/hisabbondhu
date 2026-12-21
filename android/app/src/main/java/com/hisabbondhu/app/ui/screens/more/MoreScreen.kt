@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Policy
 import androidx.compose.material.icons.rounded.Share
@@ -58,6 +59,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import com.hisabbondhu.app.BuildConfig
 import com.hisabbondhu.app.R
+import com.hisabbondhu.app.data.prefs.LockSettings
 import com.hisabbondhu.app.sync.Notifications
 import com.hisabbondhu.app.ui.LocalBengali
 import com.hisabbondhu.app.ui.LocalBook
@@ -80,6 +82,7 @@ fun MoreScreen(nav: NavHostController) {
     val business by container.settings.business.collectAsStateWithLifecycle<com.hisabbondhu.app.data.prefs.BusinessProfile?>(initialValue = null)
     val auth by container.settings.auth.collectAsStateWithLifecycle<com.hisabbondhu.app.data.prefs.AuthState?>(initialValue = null)
     val reminders by container.settings.remindersEnabled.collectAsStateWithLifecycle(initialValue = true)
+    val lock by container.settings.lock.collectAsStateWithLifecycle(initialValue = LockSettings())
     val book = LocalBook.current
     var showLanguage by remember { mutableStateOf(false) }
     val bengali = LocalBengali.current
@@ -137,6 +140,13 @@ fun MoreScreen(nav: NavHostController) {
                         stringResource(R.string.lists_desc),
                         tag = "nav_lists",
                     ) { nav.navigate(Routes.LISTS) }
+                    RowDivider()
+                    NavRow(
+                        Icons.Rounded.Lock,
+                        stringResource(R.string.lock_title),
+                        stringResource(if (lock.on) R.string.lock_is_on else R.string.lock_is_off),
+                        tag = "nav_lock",
+                    ) { nav.navigate(Routes.APP_LOCK) }
                     RowDivider()
                     NavRow(
                         Icons.Rounded.Notifications,
