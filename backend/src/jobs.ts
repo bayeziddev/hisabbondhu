@@ -48,12 +48,15 @@ export async function runJob(env: Env, job: Job): Promise<void> {
 /** Daily maintenance (cron). */
 export async function dailyMaintenance(env: Env): Promise<void> {
   const t = Date.now();
+  const daysAgo = (n: number) => new Date(t - n * 24 * 3600_000).toISOString().slice(0, 10);
   await env.DB.batch([
     env.DB.prepare('DELETE FROM otp_codes WHERE created_at < ?').bind(t - 24 * 3600_000),
     env.DB.prepare('DELETE FROM sessions WHERE (revoked_at IS NOT NULL AND revoked_at < ?) OR expires_at < ?')
       .bind(t - 30 * 24 * 3600_000, t - 30 * 24 * 3600_000),
     env.DB.prepare('DELETE FROM audit_logs WHERE created_at < ?').bind(t - 365 * 24 * 3600_000),
     env.DB.prepare("DELETE FROM support_messages WHERE created_at < ? AND status != 'open'").bind(t - 2 * 365 * 24 * 3600_000),
+    env.DB.prepare('DELETE FROM app_events WHERE day < ?').bind(daysAgo(400)),
+    env.DB.prepare('DELETE FROM app_crashes WHERE last_day < ?').bind(daysAgo(180)),
   ]);
 
   await sweepReferrals(env);

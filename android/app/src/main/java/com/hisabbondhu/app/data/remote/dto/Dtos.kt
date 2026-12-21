@@ -228,3 +228,15 @@ data class ReferralSummary(
     val rules: ReferralRulesDto = ReferralRulesDto(),
     val history: List<PointsEntryDto> = emptyList(),
 )
+
+/** Totals of used features; see UsageStats. */
+@Serializable
+data class UsageRequest(
+    @SerialName("app_version") val appVersion: String,
+    val kind: String,
+    val events: Map<String, Int>,
+    val crash: CrashDto? = null,
+)
+
+@Serializable
+data class CrashDto(@SerialName("app_version") val appVersion: String, val android: Int, val trace: String)

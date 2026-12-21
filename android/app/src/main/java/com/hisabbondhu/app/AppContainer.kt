@@ -11,9 +11,11 @@ import com.hisabbondhu.app.data.repo.BookRepository
 import com.hisabbondhu.app.data.repo.LedgerRepository
 import com.hisabbondhu.app.data.repo.ReferralRepository
 import com.hisabbondhu.app.data.repo.SyncEngine
+import com.hisabbondhu.app.data.repo.UsageStats
 import com.hisabbondhu.app.sync.ConnectivityObserver
 import com.hisabbondhu.app.sync.SyncScheduler
 import com.hisabbondhu.app.util.ReceiptData
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -37,6 +39,7 @@ class AppContainer(app: Application) {
     val ledger = LedgerRepository(db, settings) { if (loggedIn) scheduler.requestSync() }
     val book = BookRepository(settings) { if (loggedIn) scheduler.requestSync() }
     val appLock = AppLock(settings)
+    val usage = UsageStats(settings, { network.api.usage(it) }, appScope, File(app.filesDir, "crash.txt"))
     val syncEngine = SyncEngine(db, settings, network)
     val auth = AuthRepository(db, settings, network, scheduler, syncEngine)
     val referral = ReferralRepository(network, settings)

@@ -531,6 +531,8 @@
     <string name="lists_title">খাত ও পরিবার</string>
     <string name="lists_title_shop">খরচের খাত</string>
     <string name="lists_desc">নিজের খাত যোগ করুন, অদরকারি লুকান</string>
+    <string name="usage_title">অ্যাপ ভালো করতে সাহায্য করুন</string>
+    <string name="usage_desc">কোন ফিচার ব্যবহার হয় আর অ্যাপ কোথায় বন্ধ হয়ে যায়, শুধু সেটা পাঠায়। নাম, টাকা বা ফোন নম্বর নয়।</string>
     <string name="lock_title">অ্যাপ লক</string>
     <string name="lock_is_on">চালু</string>
     <string name="lock_is_off">বন্ধ — ফোন হাতে পেলে যে কেউ খুলতে পারবে</string>

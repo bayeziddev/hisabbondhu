@@ -209,6 +209,7 @@ class TxEntryViewModel(
         viewModelScope.launch {
             try {
                 val rows = c.ledger.addMemo(drafts)
+                c.usage.saved(rows.first().type, rows.size)
                 val names = (items.map { it.product } + listOfNotNull(product)).associateBy { it.id }
                 saved = rows.map { tx ->
                     val p = tx.productId?.let { names[it] }

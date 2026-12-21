@@ -12,12 +12,14 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.hisabbondhu.app.core.Dates
 import com.hisabbondhu.app.core.newId
+import com.hisabbondhu.app.data.remote.AppJson
 import com.hisabbondhu.app.data.remote.TokenStore
 import com.hisabbondhu.app.domain.BookKind
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.encodeToString
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "hisab_settings")
 
@@ -101,6 +103,11 @@ class SettingsStore(private val context: Context) : TokenStore {
         val lockFails = intPreferencesKey("lock_fails")
         val lockWaitUntil = longPreferencesKey("lock_wait_until")
 
+        val usageEnabled = booleanPreferencesKey("usage_enabled")
+        val usageCounts = stringPreferencesKey("usage_counts")
+        val usageActiveDay = stringPreferencesKey("usage_active_day")
+        val usageSentDay = stringPreferencesKey("usage_sent_day")
+
         val remindersEnabled = booleanPreferencesKey("reminders_enabled")
         val reviewAskedAt = longPreferencesKey("review_asked_at")
         val messageSignature = stringPreferencesKey("message_signature")
@@ -147,6 +154,44 @@ class SettingsStore(private val context: Context) : TokenStore {
     val syncInfo: Flow<SyncInfo> = data.map { SyncInfo(it[K.lastSyncAt], it[K.lastSyncError]) }.distinctUntilChanged()
 
     val remindersEnabled: Flow<Boolean> = data.map { it[K.remindersEnabled] ?: true }.distinctUntilChanged()
+
+    /** Sending anonymous usage totals and crash reports (see UsageStats). */
+    val usageEnabled: Flow<Boolean> = data.map { it[K.usageEnabled] ?: true }.distinctUntilChanged()
+
+    suspend fun setUsageEnabled(on: Boolean) = context.dataStore.edit { it[K.usageEnabled] = on }
+
+    suspend fun usage(): Map<String, Int> = readUsage(data.first())
+
+    suspend fun addUsage(counts: Map<String, Int>) = context.dataStore.edit { it.changeUsage(counts, 1) }
+
+    suspend fun usageSentDay(): String? = data.first()[K.usageSentDay]
+
+    /** Takes away what was sent; something counted meanwhile stays for the next time. */
+    suspend fun usageSent(counts: Map<String, Int>, day: String) = context.dataStore.edit {
+        it.changeUsage(counts, -1)
+        it[K.usageSentDay] = day
+    }
+
+    suspend fun clearUsage() = context.dataStore.edit { it.remove(K.usageCounts) }
+
+    /** true the first time it is asked on [day]. */
+    suspend fun markActiveDay(day: String): Boolean {
+        var first = false
+        context.dataStore.edit {
+            first = it[K.usageActiveDay] != day
+            it[K.usageActiveDay] = day
+        }
+        return first
+    }
+
+    private fun readUsage(p: Preferences): Map<String, Int> =
+        p[K.usageCounts]?.let { runCatching { AppJson.decodeFromString<Map<String, Int>>(it) }.getOrNull() }.orEmpty()
+
+    private fun MutablePreferences.changeUsage(counts: Map<String, Int>, sign: Int) {
+        val all = readUsage(this).toMutableMap()
+        counts.forEach { (name, n) -> all[name] = (all[name] ?: 0) + n * sign }
+        this[K.usageCounts] = AppJson.encodeToString(all.filterValues { it > 0 })
+    }
 
     val lock: Flow<LockSettings> = data.map {
         LockSettings(it[K.lockPin], it[K.lockBiometric] ?: false, it[K.lockFails] ?: 0, it[K.lockWaitUntil] ?: 0L)
@@ -332,9 +377,11 @@ class SettingsStore(private val context: Context) : TokenStore {
             val lang = prefs[K.languageChosen]
             val referrerRead = prefs[K.installReferrerChecked]
             val reviewAsked = prefs[K.reviewAskedAt]
+            val usageOn = prefs[K.usageEnabled]
             prefs.clear()
             if (keepLanguage && lang != null) prefs[K.languageChosen] = lang
             if (referrerRead != null) prefs[K.installReferrerChecked] = referrerRead
+            if (usageOn != null) prefs[K.usageEnabled] = usageOn
             if (reviewAsked != null) prefs[K.reviewAskedAt] = reviewAsked
         }
     }

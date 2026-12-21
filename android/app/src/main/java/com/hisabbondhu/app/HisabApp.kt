@@ -13,11 +13,19 @@ open class HisabApp : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        container.usage.watchCrashes()
         Notifications.createChannels(this)
         container.scheduler.schedulePeriodic()
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
-            override fun onStart(owner: LifecycleOwner) = container.appLock.onAppShown()
-            override fun onStop(owner: LifecycleOwner) = container.appLock.onAppHidden()
+            override fun onStart(owner: LifecycleOwner) {
+                container.appLock.onAppShown()
+                container.usage.onAppShown()
+            }
+
+            override fun onStop(owner: LifecycleOwner) {
+                container.appLock.onAppHidden()
+                container.usage.onAppHidden()
+            }
         })
     }
 }

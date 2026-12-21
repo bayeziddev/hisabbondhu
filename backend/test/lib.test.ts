@@ -2,10 +2,23 @@ import { describe, expect, it } from 'vitest';
 import { randomOtp, safeEqual, sha256Hex, signJwt, verifyJwt } from '../src/lib/crypto';
 import { maskPhone, normalizeBdPhone } from '../src/lib/phone';
 import { maskEmail, normalizeEmail } from '../src/lib/email';
-import { businessSchema, contactSchema, partySchema, txSchema } from '../src/lib/validate';
+import { businessSchema, contactSchema, partySchema, txSchema, usageSchema } from '../src/lib/validate';
 import { CODE_RE, REFERRAL, generateCode, minAgeMs, normalizeCode, redeemEnabled, shareUrl } from '../src/lib/referral';
 import { REFRESH_RETRY_MS, classifyRefresh, provesDelivery } from '../src/lib/sessions';
 import type { Env } from '../src/env';
+
+describe('usage totals', () => {
+  const ok = { app_version: '1.2.0', kind: 'personal', events: { active_day: 1 } };
+  it('accepts fixed names only, never typed text', () => {
+    expect(usageSchema.safeParse(ok).success).toBe(true);
+    expect(usageSchema.safeParse({ ...ok, events: {} }).success).toBe(true);
+    for (const events of [{ 'Karim 01712345678': 1 }, { save_sale: 0 }, { save_sale: 1.5 }]) {
+      expect(usageSchema.safeParse({ ...ok, events }).success).toBe(false);
+    }
+    const many = Object.fromEntries(Array.from({ length: 81 }, (_, i) => [`e_${'x'.repeat(i % 30)}_${'y'.repeat(Math.floor(i / 30) + 1)}`, 1]));
+    expect(usageSchema.safeParse({ ...ok, events: many }).success).toBe(false);
+  });
+});
 
 describe('phone', () => {
   it('normalises Bangladeshi numbers', () => {

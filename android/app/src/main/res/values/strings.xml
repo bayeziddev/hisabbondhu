@@ -531,6 +531,8 @@
     <string name="lists_title">Categories and family</string>
     <string name="lists_title_shop">Expense categories</string>
     <string name="lists_desc">Add your own, hide what you don\'t need</string>
+    <string name="usage_title">Help improve the app</string>
+    <string name="usage_desc">Sends which features are used and crash reports. Never names, amounts or phone numbers.</string>
     <string name="lock_title">App lock</string>
     <string name="lock_is_on">On</string>
     <string name="lock_is_off">Off – anyone with this phone can open the app</string>

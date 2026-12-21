@@ -11,6 +11,7 @@ import { businessRoutes } from './routes/business';
 import { publicRoutes } from './routes/public';
 import { referralRoutes } from './routes/referral';
 import { syncRoutes } from './routes/sync';
+import { usageRoutes } from './routes/usage';
 import { VERSION } from './version';
 
 
@@ -59,6 +60,7 @@ app.route('/v1/businesses', syncRoutes);
 app.route('/v1/account', accountRoutes);
 app.route('/v1/public', publicRoutes);
 app.route('/v1/referral', referralRoutes);
+app.route('/v1/usage', usageRoutes);
 app.route('/v1/admin', adminRoutes);
 
 app.notFound((c) => c.json({ error: 'not_found' }, 404));

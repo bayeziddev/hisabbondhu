@@ -37,7 +37,7 @@ money lent or borrowed. Works with no internet and syncs automatically when onli
 | Every endpoint must appear in the [API table](#api-reference). Run `node backend/scripts/check-api.mjs`. | CI fails if the server, the app, the website and this table disagree. |
 | **Strings:** edit `android/tools/strings_source.py`, then run `python3 android/tools/gen_strings.py`. Never edit `res/values*/strings.xml` by hand. | The XML is generated; hand edits are overwritten. |
 | **Website pages:** edit `website/tools/build_pages.py`, then run `python3 website/tools/build_pages.py`. Never edit `website/*.html` by hand. | The pages are generated; hand edits are overwritten. |
-| **Database changes:** add a new `backend/migrations/000N_*.sql`; never edit an applied migration. A Room (phone) schema change needs a version bump + migration in `AppDatabase.kt`. | Production D1 already ran 0001–0005 (0006 runs on the next deploy); users' phones hold version 1 (1.0.x); 2 and 3 are not released yet. |
+| **Database changes:** add a new `backend/migrations/000N_*.sql`; never edit an applied migration. A Room (phone) schema change needs a version bump + migration in `AppDatabase.kt`. | Production D1 already ran 0001–0005 (0006–0007 run on the next deploy); users' phones hold version 1 (1.0.x); 2 and 3 are not released yet. |
 | Money = integer **paisa**, quantity = integer **milli-units**, time = **epoch ms (UTC)**; "today" uses Asia/Dhaka. | No rounding errors; same numbers on every device. |
 | Ledger is **append-only**; corrections are reversal entries (`reversal_of`). | Audit trail; sync can never lose an entry. |
 | New personal data collected → update privacy policy, terms and Data safety CSV (`docs/play-store/data-safety/build_csv.py`). | Play policy. |
@@ -84,13 +84,15 @@ money lent or borrowed. Works with no internet and syncs automatically when onli
 | `src/routes/sync.ts` | `/v1/businesses/:id/sync/push|pull` — offline sync |
 | `src/routes/referral.ts` | `/v1/referral*` — code, apply, redeem |
 | `src/routes/public.ts` | `/v1/public/contact` — contact form (website + app) |
-| `src/routes/admin.ts` | `/v1/admin/*` — leads, support inbox, stats (needs `ADMIN_TOKEN`) |
+| `src/routes/usage.ts` | `/v1/usage` — anonymous totals of used features + crash reports |
+| `src/routes/admin.ts` | `/v1/admin/*` — leads, support inbox, stats, usage (needs `ADMIN_TOKEN`) |
 | `migrations/0001_init.sql` | Core schema (users, sessions, businesses, members, parties, products, transactions, audit, support, deletion log) |
 | `migrations/0002_email_accounts.sql` | Accounts by verified email; `otp_codes` by channel/target |
 | `migrations/0003_referrals.sql` | `referral_codes`, `referrals`, `referral_claims`, `points_ledger`, `users.pro_until` |
 | `migrations/0004_refresh_retry.sql` | `sessions.prev_refresh_hash`, `sessions.rotated_at` |
 | `migrations/0005_transaction_memo.sql` | `transactions.memo_id` (products sold together) |
 | `migrations/0006_book_kind.sql` | `businesses.kind` (shop / personal / mess), `businesses.config` (own lists), `transactions.member` (who it was for) |
+| `migrations/0007_app_stats.sql` | `app_events`, `app_crashes` (totals only, no user or device) |
 | `scripts/e2e.mjs` | End-to-end test against a local Worker + D1 |
 | `scripts/check-api.mjs` | API contract check (server ↔ app ↔ website ↔ this README) |
 | `test/lib.test.ts` | Unit tests (vitest) |
@@ -108,7 +110,7 @@ money lent or borrowed. Works with no internet and syncs automatically when onli
 | `data/local/` | Room: `AppDatabase` (v3 + migrations), `Entities` (parties, products, transactions), `LedgerDao` |
 | `data/prefs/SettingsStore.kt` | DataStore: language, business profile (incl. book kind and lists), auth tokens, sync cursors, reminders, app lock (hashed PIN), referral codes, last review request |
 | `data/remote/` | `HisabApi` (Retrofit endpoints), `Network` (OkHttp, auth, `apiErrorCode()`), `TokenAuthenticator` (token refresh; only a 401 from `/refresh` signs out), `dto/Dtos.kt` |
-| `data/repo/` | `AuthRepository`, `BookRepository` (book kind + own lists), `AppLock` (PIN check, waiting after wrong PINs, 30-second rule), `LedgerRepository`, `SyncEngine` (push/pull), `ReferralRepository`, `Mappers` |
+| `data/repo/` | `AuthRepository`, `BookRepository` (book kind + own lists), `AppLock` (PIN check, waiting after wrong PINs, 30-second rule), `UsageStats` (counts of used features and the last crash, sent once a day unless switched off), `LedgerRepository`, `SyncEngine` (push/pull), `ReferralRepository`, `Mappers` |
 | `sync/` | `SyncWorker` (WorkManager sync), `SyncScheduler`, `ReminderWorker` (daily due reminders), `ConnectivityObserver` |
 | `ui/nav/AppNav.kt` | Navigation graph + `Routes`; `LockedAppRoot` shows the lock screen in place of the app |
 | `ui/screens/…` | Screens (see [routes](#screens-and-routes)) |
@@ -175,6 +177,8 @@ Auth: `Authorization: Bearer <access_token>` (JWT, 15 min) unless marked *none*.
 | `GET` | `/v1/referral` | Bearer | — | referral summary: `{code, share_url, points, pro_until, pro_active, redeem_enabled, can_apply, applied_code, applied_status, stats, rules, history}` | app |
 | `POST` | `/v1/referral/apply` | Bearer | `{code}` | referral summary | app |
 | `POST` | `/v1/referral/redeem` | Bearer | `{option: "pro_30" \| "pro_365"}` | referral summary — 503 until `REFERRAL_REDEEM_ENABLED` | app |
+| `POST` | `/v1/usage` | Bearer | `{app_version, kind, events{name: count}, crash?{app_version, android, trace}}` | `{ok}` — only totals are stored, not who sent them | app (`UsageStats`) |
+| `GET` | `/v1/admin/usage` | `Bearer <ADMIN_TOKEN>` | — (`?days=30`) | `{days, events, active_per_day, crashes}` | owner |
 | `GET` | `/v1/admin/leads` | `Bearer <ADMIN_TOKEN>` | — | `{count, leads}` | owner |
 | `GET` | `/v1/admin/support` | `Bearer <ADMIN_TOKEN>` | — | `{count, messages}` | owner |
 | `GET` | `/v1/admin/stats` | `Bearer <ADMIN_TOKEN>` | — | counts | owner |
@@ -232,6 +236,8 @@ The app maps codes to Bangla/English messages (`authErrorText`, `referralErrorTe
 | `referral_codes` | `user_id` | each account's share code |
 | `referrals` | `referee_user_id` | who invited whom, status pending/qualified/expired/rejected |
 | `referral_claims` | `email_hash` | one referral per email, ever (survives deletion) |
+| `app_events` | `(day, name, kind, app_version)` | how often a feature was used (kept 400 days) |
+| `app_crashes` | `(hash, app_version)` | crash trace without messages, count (kept 180 days) |
 | `points_ledger` | `id` | Hisab points (+award / −redeem); balance = SUM(delta) |
 
 Apply locally: `cd backend && npx wrangler d1 migrations apply hisabbondhu --local`. Production: the Backend workflow applies them on `main`.

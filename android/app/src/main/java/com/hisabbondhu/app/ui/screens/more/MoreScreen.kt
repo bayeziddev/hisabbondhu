@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.Chat
@@ -83,6 +84,7 @@ fun MoreScreen(nav: NavHostController) {
     val auth by container.settings.auth.collectAsStateWithLifecycle<com.hisabbondhu.app.data.prefs.AuthState?>(initialValue = null)
     val reminders by container.settings.remindersEnabled.collectAsStateWithLifecycle(initialValue = true)
     val lock by container.settings.lock.collectAsStateWithLifecycle(initialValue = LockSettings())
+    val usageOn by container.settings.usageEnabled.collectAsStateWithLifecycle(initialValue = true)
     val book = LocalBook.current
     var showLanguage by remember { mutableStateOf(false) }
     val bengali = LocalBengali.current
@@ -161,6 +163,14 @@ fun MoreScreen(nav: NavHostController) {
                             })
                         },
                     ) { scope.launch { container.settings.setRemindersEnabled(!reminders) } }
+                    RowDivider()
+                    NavRow(
+                        Icons.Rounded.BarChart,
+                        stringResource(R.string.usage_title),
+                        stringResource(R.string.usage_desc),
+                        trailing = { Switch(checked = usageOn, onCheckedChange = { on -> scope.launch { container.settings.setUsageEnabled(on) } }) },
+                        tag = "nav_usage",
+                    ) { scope.launch { container.settings.setUsageEnabled(!usageOn) } }
                 }
             }
             item {

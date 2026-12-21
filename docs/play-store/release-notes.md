@@ -4,7 +4,8 @@
 
 Contains everything in 1.1.0 below (1.1.0 was not published).
 
-**Order:** merge to `main` first and wait for the Backend workflow to finish (migration 0006), then roll out the app.
+**Order:** merge to `main` first and wait for the Backend workflow to finish (migrations 0006–0007), import the new
+Data safety CSV in Play Console ([data-safety.md](data-safety.md)), then roll out the app.
 
 ## Release name (≤ 50, not shown to users)
 ```

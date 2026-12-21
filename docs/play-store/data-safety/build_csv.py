@@ -17,9 +17,9 @@ TOP = {
 # Left blank on purpose: PSL_HAS_OUTSIDE_APP_ACCOUNTS only exists when the app has no in-app account
 # creation (Play rejects the import otherwise), and PSL_INDEPENDENTLY_VALIDATED is an optional badge.
 
-APP, ACCOUNT, DEV_COMMS, SECURITY, MARKETING = (
+APP, ACCOUNT, DEV_COMMS, SECURITY, MARKETING, ANALYTICS = (
     "PSL_APP_FUNCTIONALITY", "PSL_ACCOUNT_MANAGEMENT", "PSL_DEVELOPER_COMMUNICATIONS",
-    "PSL_FRAUD_PREVENTION_SECURITY", "PSL_ADVERTISING",
+    "PSL_FRAUD_PREVENTION_SECURITY", "PSL_ADVERTISING", "PSL_ANALYTICS",
 )
 # data type -> (category question, required?, collection purposes). Nothing is shared with third parties.
 # Mess/group ledgers are shown only to the group's approved members, who joined on purpose: a user-initiated
@@ -33,6 +33,8 @@ TYPES = {
     "PSL_OTHER":        ("PSL_DATA_TYPES_FINANCIAL", True, [APP]),          # shop, personal and mess ledger records
     "PSL_CONTACTS":     ("PSL_DATA_TYPES_CONTACTS", False, [APP]),           # customers, suppliers, shops, lend/borrow people, mess members
     "PSL_OTHER_APP_ACTIVITY": ("PSL_DATA_TYPES_APP_ACTIVITY", False, [APP, SECURITY]),  # referral codes, Hisab points, mess join requests
+    "PSL_USER_INTERACTION": ("PSL_DATA_TYPES_APP_ACTIVITY", False, [ANALYTICS]),       # usage totals, can be turned off
+    "PSL_CRASH_LOGS":   ("PSL_DATA_TYPES_APP_PERFORMANCE", False, [ANALYTICS]),       # crash reports, same switch
     "PSL_OTHER_MESSAGES": ("PSL_DATA_TYPES_EMAIL_AND_TEXT", False, [DEV_COMMS]),  # contact-form messages
     "PSL_DEVICE_ID":    ("PSL_DATA_TYPES_IDENTIFIERS", True, [APP, ACCOUNT, SECURITY]),
 }

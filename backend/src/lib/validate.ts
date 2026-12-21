@@ -131,3 +131,17 @@ export const contactSchema = z.object({
   source: z.string().max(20).optional(),
   website: z.string().max(0).optional(), // honeypot: must stay empty
 });
+
+const appVersion = z.string().regex(/^\d{1,4}(\.\d{1,4}){1,3}$/);
+/** Usage totals: names are fixed words in the app, never something the user typed. */
+export const usageSchema = z.object({
+  app_version: appVersion,
+  kind: z.enum(['shop', 'personal', 'mess']),
+  events: z.record(z.string().regex(/^[a-z][a-z_]{1,39}$/), z.number().int().min(1).max(100_000))
+    .refine((e) => Object.keys(e).length <= 80, 'too many events'),
+  crash: z.object({
+    app_version: appVersion,
+    android: z.number().int().min(1).max(999),
+    trace: z.string().min(1).max(8000),
+  }).nullish(),
+});

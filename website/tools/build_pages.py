@@ -127,7 +127,7 @@ PRIV_BN = f"""
 প্রশ্ন থাকলে যোগাযোগ করুন: {EMAIL}</p>
 
 <div class="note"><b>সংক্ষেপে:</b> প্রতিটি দোকানের একটি অ্যাকাউন্ট থাকে (ইমেইল কোড দিয়ে প্রবেশ)। হিসাব আগে আপনার ফোনে সংরক্ষিত হয় এবং ইন্টারনেট পেলে ব্যাকআপ ও sync-এর জন্য আমাদের সার্ভারে নিরাপদে রাখা হয়।
-আমরা বিজ্ঞাপন দেখাই না, তথ্য বিক্রি করি না, কোনো অ্যানালিটিক্স বা ট্র্যাকিং SDK ব্যবহার করি না। প্রচারমূলক বার্তা শুধু আপনি সম্মতি দিলে পাঠানো হয়।</div>
+আমরা বিজ্ঞাপন দেখাই না, তথ্য বিক্রি করি না, অন্য কোম্পানির কোনো অ্যানালিটিক্স বা ট্র্যাকিং SDK ব্যবহার করি না। প্রচারমূলক বার্তা শুধু আপনি সম্মতি দিলে পাঠানো হয়।</div>
 
 <h2>১. আমরা কোন তথ্য সংগ্রহ করি</h2>
 <table>
@@ -143,6 +143,7 @@ PRIV_BN = f"""
 <tr><td>IP ঠিকানা ও প্রযুক্তিগত লগ</td><td>সার্ভারে অনুরোধ এলে</td><td>নিরাপত্তা, অপব্যবহার ও স্প্যাম রোধ (রেট লিমিট), সমস্যা সমাধান</td></tr>
 <tr><td>রেফারেল তথ্য: আপনার রেফারেল কোড, কোন কোড দিয়ে যোগ দিয়েছেন, হিসাব পয়েন্টের হিসাব, Pro-এর মেয়াদ। বন্ধুর লিংক থেকে ইনস্টল করলে Play Store যে কোডটি দেয় (Install Referrer) সেটি ফোনেই পড়া হয়</td><td>রেফারেল স্ক্রিন খুললে বা কোড দিলে</td><td>পয়েন্ট দেওয়া ও Pro চালু করা; অপব্যবহার রোধ (একই ফোনে দুই অ্যাকাউন্ট কিনা দেখতে ডিভাইস আইডি মেলানো হয়)</td></tr>
 <tr><td>আপনার পাঠানো মেসেজ (নাম, মোবাইল/ইমেইল, বিষয়, মেসেজ)</td><td>যোগাযোগ ফর্ম ব্যবহার করলে</td><td>আপনার প্রশ্নের উত্তর দেওয়া</td></tr>
+<tr><td>ব্যবহারের মোট সংখ্যা (কোন স্ক্রিন বা ফিচার কতবার ব্যবহার হলো), অ্যাপের ভার্সন, খাতার ধরন এবং অ্যাপ হঠাৎ বন্ধ হলে তার প্রযুক্তিগত রিপোর্ট। নাম, টাকা, নোট বা ফোন নম্বর থাকে না, আর কোন অ্যাকাউন্ট থেকে এসেছে তা রাখা হয় না</td><td>দিনে একবার sync-এর সময়; <b>আরও → অ্যাপ ভালো করতে সাহায্য করুন</b> থেকে বন্ধ করা যায়</td><td>কোন ফিচার কাজে লাগে জানা ও সমস্যা ঠিক করা</td></tr>
 </table>
 <p><b>যা আমরা সংগ্রহ করি না:</b> লোকেশন, আপনার পুরো ফোনবুক, SMS পড়া, ছবি/ফাইল, বিজ্ঞাপন আইডি (Advertising ID), বা কোনো ব্যাংক/মোবাইল ব্যাংকিং অ্যাকাউন্টের তথ্য।
 ফোনবুক থেকে কাস্টমার যোগ করলে Android-এর সিস্টেম পিকার শুধু আপনার বাছাই করা একটি নম্বর অ্যাপকে দেয় — অ্যাপের ফোনবুক পড়ার অনুমতি নেই।</p>
@@ -189,6 +190,7 @@ PRIV_BN = f"""
 <tr><td>OTP কোড (হ্যাশ)</td><td>সর্বোচ্চ ২৪ ঘণ্টা</td></tr>
 <tr><td>লগইন সেশন</td><td>শেষ ব্যবহারের পর ৬০ দিন; লগআউট বা বাতিলের ৩০ দিন পর মুছে যায়</td></tr>
 <tr><td>নিরাপত্তা/অডিট লগ</td><td>১২ মাস</td></tr>
+<tr><td>ব্যবহারের মোট সংখ্যা · ক্র্যাশ রিপোর্ট (কোনো অ্যাকাউন্টের সাথে যুক্ত নয়)</td><td>৪০০ দিন · ১৮০ দিন</td></tr>
 <tr><td>সাপ্তাহিক দুর্যোগ-পুনরুদ্ধার কপি</td><td>সর্বোচ্চ ৮ সপ্তাহ; অ্যাকাউন্ট মুছলে সঙ্গে সঙ্গে মুছে ফেলা হয়</td></tr>
 <tr><td>ডেটাবেসের স্বয়ংক্রিয় পয়েন্ট-ইন-টাইম ব্যাকআপ (Cloudflare D1)</td><td>৩০ দিন পর নিজে থেকে মুছে যায়</td></tr>
 <tr><td>যোগাযোগ ফর্মের মেসেজ</td><td>সর্বোচ্চ ২ বছর</td></tr>
@@ -220,7 +222,7 @@ PRIV_EN = f"""
 why we collect it, how we protect it, and the rights you have. Questions: {EMAIL}</p>
 
 <div class="note"><b>In short:</b> every shop has an account (sign in with an emailed code). Records are saved on your phone first and, when online, stored securely on our servers for backup and sync.
-We show no ads, never sell data, and use no analytics or tracking SDKs. Promotional messages are sent only if you opt in.</div>
+We show no ads, never sell data, and use no third-party analytics or tracking SDKs. Promotional messages are sent only if you opt in.</div>
 
 <h2>1. Information we collect</h2>
 <table>
@@ -236,6 +238,7 @@ We show no ads, never sell data, and use no analytics or tracking SDKs. Promotio
 <tr><td>IP address and technical logs</td><td>When the server receives a request</td><td>Security, abuse and spam prevention (rate limiting), troubleshooting</td></tr>
 <tr><td>Referral data: your referral code, the code you joined with, your Hisab points history, Pro expiry. If you install from a friend's link, the code the Play Store passes (Install Referrer) is read on the phone</td><td>When you open the referral screen or enter a code</td><td>Awarding points and turning on Pro; preventing abuse (device IDs are compared to spot two accounts on one phone)</td></tr>
 <tr><td>Messages you send us (name, mobile/email, subject, message)</td><td>When you use the contact form</td><td>Replying to you</td></tr>
+<tr><td>Usage totals (how many times a screen or feature was used), app version, type of ledger, and a technical report if the app crashes. They contain no names, amounts, notes or phone numbers, and we do not store which account they came from</td><td>Once a day while syncing; you can turn it off in <b>More → Help improve the app</b></td><td>Knowing which features are useful and fixing problems</td></tr>
 </table>
 <p><b>We do not collect:</b> location, your full contact list, SMS contents, photos/files, the Advertising ID, or any bank/mobile-wallet account credentials.
 When you add a customer from contacts, Android's system picker gives the app only the single number you choose — the app has no permission to read your contacts.</p>
@@ -283,6 +286,7 @@ Anyone whose details are in a mess can ask the manager, or us, to remove their n
 <tr><td>OTP codes (hashed)</td><td>Up to 24 hours</td></tr>
 <tr><td>Login sessions</td><td>60 days after last use; removed 30 days after logout/revocation</td></tr>
 <tr><td>Security/audit logs</td><td>12 months</td></tr>
+<tr><td>Usage totals · crash reports (not linked to any account)</td><td>400 days · 180 days</td></tr>
 <tr><td>Weekly disaster-recovery snapshots</td><td>Up to 8 weeks; deleted immediately when the account is deleted</td></tr>
 <tr><td>Automatic point-in-time database backups (Cloudflare D1)</td><td>Expire automatically after 30 days</td></tr>
 <tr><td>Contact form messages</td><td>Up to 2 years</td></tr>

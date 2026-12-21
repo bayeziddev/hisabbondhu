@@ -7,15 +7,16 @@ import com.hisabbondhu.app.data.remote.dto.ContactRequest
 import com.hisabbondhu.app.data.remote.dto.OkResponse
 import com.hisabbondhu.app.data.remote.dto.OtpRequest
 import com.hisabbondhu.app.data.remote.dto.OtpRequestResponse
+import com.hisabbondhu.app.data.remote.dto.ProfileRequest
 import com.hisabbondhu.app.data.remote.dto.PullRequest
 import com.hisabbondhu.app.data.remote.dto.PullResponse
 import com.hisabbondhu.app.data.remote.dto.PushRequest
-import com.hisabbondhu.app.data.remote.dto.ProfileRequest
 import com.hisabbondhu.app.data.remote.dto.PushResponse
 import com.hisabbondhu.app.data.remote.dto.RedeemRequest
 import com.hisabbondhu.app.data.remote.dto.ReferralApplyRequest
 import com.hisabbondhu.app.data.remote.dto.ReferralSummary
 import com.hisabbondhu.app.data.remote.dto.RefreshRequest
+import com.hisabbondhu.app.data.remote.dto.UsageRequest
 import com.hisabbondhu.app.data.remote.dto.UserResponse
 import com.hisabbondhu.app.data.remote.dto.VerifyOtpRequest
 import retrofit2.http.Body
@@ -63,6 +64,9 @@ interface HisabApi {
 
     @POST("v1/public/contact")
     suspend fun contact(@Body body: ContactRequest): OkResponse
+
+    @POST("v1/usage")
+    suspend fun usage(@Body body: UsageRequest): OkResponse
 
     @GET("v1/referral")
     suspend fun referral(): ReferralSummary

@@ -585,6 +585,8 @@ S = {
 "lists_title": ("Categories and family", "খাত ও পরিবার"),
 "lists_title_shop": ("Expense categories", "খরচের খাত"),
 "lists_desc": ("Add your own, hide what you don't need", "নিজের খাত যোগ করুন, অদরকারি লুকান"),
+"usage_title": ("Help improve the app", "অ্যাপ ভালো করতে সাহায্য করুন"),
+"usage_desc": ("Sends which features are used and crash reports. Never names, amounts or phone numbers.", "কোন ফিচার ব্যবহার হয় আর অ্যাপ কোথায় বন্ধ হয়ে যায়, শুধু সেটা পাঠায়। নাম, টাকা বা ফোন নম্বর নয়।"),
 "lock_title": ("App lock", "অ্যাপ লক"),
 "lock_is_on": ("On", "চালু"),
 "lock_is_off": ("Off – anyone with this phone can open the app", "বন্ধ — ফোন হাতে পেলে যে কেউ খুলতে পারবে"),

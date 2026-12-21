@@ -223,6 +223,19 @@ const leads = await call('GET', '/v1/admin/leads', null, ADMIN);
 check('admin leads list', leads.status === 200 && leads.json.leads.some((l) => l.email === email && l.shop_name === 'করিম স্টোর'), leads.json?.count);
 
 const v2token = v2.json.access_token;
+const usageBody = {
+  app_version: '1.2.0', kind: 'shop', events: { active_day: 1, save_sale: 3 },
+  crash: { app_version: '1.1.0', android: 34, trace: 'java.lang.IllegalStateException\n  at a.b.c(SourceFile:1)' },
+};
+const usageNoAuth = await call('POST', '/v1/usage', usageBody);
+check('usage totals need a signed-in app', usageNoAuth.status === 401, usageNoAuth);
+const usage = [await call('POST', '/v1/usage', usageBody, v2token), await call('POST', '/v1/usage', usageBody, v2token)];
+check('usage totals accepted', usage.every((r) => r.status === 200 && r.json.ok), usage);
+const usageTyped = await call('POST', '/v1/usage', { ...usageBody, events: { 'রহিম 500': 1 } }, v2token);
+check('usage names cannot be free text', usageTyped.status === 422, usageTyped);
+const report = await call('GET', '/v1/admin/usage?days=2', null, ADMIN);
+check('usage report adds up', report.json?.events?.find((e) => e.name === 'save_sale' && e.kind === 'shop')?.count >= 6
+  && report.json.crashes[0].count >= 2 && report.json.active_per_day.length === 1, report);
 const exp = await call('GET', '/v1/account/export', null, v2token);
 check('export works', exp.status === 200 && exp.json.format === 'hisabbondhu-export', exp);
 const del = await call('DELETE', '/v1/account', null, v2token);
