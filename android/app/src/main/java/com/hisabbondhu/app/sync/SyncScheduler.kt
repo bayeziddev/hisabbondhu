@@ -10,9 +10,10 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import com.hisabbondhu.app.core.Dates
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import java.util.concurrent.TimeUnit
 
 /**
  * WorkManager keeps sync alive across app kills and reboots, and only runs when online.
@@ -42,7 +43,11 @@ class SyncScheduler(context: Context) {
             .build()
         wm.enqueueUniquePeriodicWork(WORK_SYNC_PERIODIC, ExistingPeriodicWorkPolicy.KEEP, periodic)
 
-        val reminders = PeriodicWorkRequestBuilder<ReminderWorker>(1, TimeUnit.DAYS).build()
+        // Every morning at 9 (the first version ran at whatever time the app was installed).
+        wm.cancelUniqueWork(WORK_REMINDERS_OLD)
+        val reminders = PeriodicWorkRequestBuilder<ReminderWorker>(1, TimeUnit.DAYS)
+            .setInitialDelay(Dates.untilNext(hour = 9), TimeUnit.MILLISECONDS)
+            .build()
         wm.enqueueUniquePeriodicWork(WORK_REMINDERS, ExistingPeriodicWorkPolicy.KEEP, reminders)
     }
 
@@ -59,6 +64,7 @@ class SyncScheduler(context: Context) {
         const val TAG_SYNC = "hisab-sync"
         private const val WORK_SYNC_NOW = "sync-now"
         private const val WORK_SYNC_PERIODIC = "sync-periodic"
-        private const val WORK_REMINDERS = "due-reminders"
+        private const val WORK_REMINDERS_OLD = "due-reminders"
+        private const val WORK_REMINDERS = "due-reminders-morning"
     }
 }

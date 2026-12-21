@@ -74,6 +74,7 @@ export const txSchema = z.object({
   created_at: ms,
   device_id: id,
   reversal_of: id.nullish().transform((v) => v ?? null),
+  memo_id: id.nullish().transform((v) => v ?? null),
 }).superRefine((t, ctx) => {
   // Ledger invariants (same rules as the app). Reversals carry negated amounts.
   const sign = t.reversal_of ? -1 : 1;

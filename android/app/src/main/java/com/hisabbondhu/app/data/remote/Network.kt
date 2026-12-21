@@ -6,13 +6,9 @@ import com.hisabbondhu.app.data.remote.dto.ErrorResponse
 import com.hisabbondhu.app.data.remote.dto.RefreshRequest
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
-import okhttp3.Authenticator
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.Response
-import okhttp3.Route
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.HttpException
 import retrofit2.Retrofit
@@ -69,42 +65,11 @@ class Network(private val settings: SettingsStore) {
 
     private val refreshApi: RefreshApi = retrofitBuilder.client(baseClient).build().create(RefreshApi::class.java)
 
-    private val tokenAuthenticator = object : Authenticator {
-        override fun authenticate(route: Route?, response: Response): Request? {
-            if (responseCount(response) >= 2) return null
-            synchronized(this) {
-                val auth = runBlocking { settings.currentAuth() }
-                val refresh = auth.refreshToken ?: return null
-                val sentToken = response.request.header("Authorization")?.removePrefix("Bearer ")
-                // Another thread already refreshed — retry with the new token.
-                if (auth.accessToken != null && auth.accessToken != sentToken) {
-                    cachedAccess = auth.accessToken
-                    return response.request.newBuilder().header("Authorization", "Bearer ${auth.accessToken}").build()
-                }
-                return try {
-                    val res = runBlocking { refreshApi.refresh(RefreshRequest(refresh)) }
-                    runBlocking { settings.updateTokens(res.accessToken, res.refreshToken) }
-                    cachedAccess = res.accessToken
-                    response.request.newBuilder().header("Authorization", "Bearer ${res.accessToken}").build()
-                } catch (e: HttpException) {
-                    if (e.code() == 401 || e.code() == 403) {
-                        runBlocking { settings.clearAuth() }
-                        cachedAccess = null
-                    }
-                    null
-                } catch (_: Exception) {
-                    null
-                }
-            }
-        }
-
-        private fun responseCount(response: Response): Int {
-            var r: Response? = response
-            var count = 1
-            while (r?.priorResponse != null) { count++; r = r.priorResponse }
-            return count
-        }
-    }
+    private val tokenAuthenticator = TokenAuthenticator(
+        store = settings,
+        refresh = { refreshApi.refresh(RefreshRequest(it)) },
+        onAccessChanged = { cachedAccess = it },
+    )
 
     val api: HisabApi = retrofitBuilder
         .client(

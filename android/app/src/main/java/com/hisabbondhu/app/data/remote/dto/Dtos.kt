@@ -130,6 +130,7 @@ data class TxDto(
     @SerialName("created_at") val createdAt: Long,
     @SerialName("device_id") val deviceId: String,
     @SerialName("reversal_of") val reversalOf: String? = null,
+    @SerialName("memo_id") val memoId: String? = null,
 )
 
 @Serializable

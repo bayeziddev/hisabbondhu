@@ -56,7 +56,7 @@ data class ProductEntity(
     tableName = "transactions",
     indices = [
         Index("occurredAt"), Index("partyId"), Index("productId"), Index("type"),
-        Index("syncState"), Index("reversalOf"),
+        Index("syncState"), Index("reversalOf"), Index("memoId"),
     ],
 )
 data class TxEntity(
@@ -79,6 +79,8 @@ data class TxEntity(
     val deviceId: String,
     val reversalOf: String?,
     val syncState: SyncState = SyncState.PENDING,
+    /** Shared by the products sold (or bought) together; null = a single entry. */
+    val memoId: String? = null,
 ) {
     val duePaisa: Long get() = totalPaisa - paidPaisa
 }
@@ -132,6 +134,7 @@ data class MethodTotal(val method: com.hisabbondhu.app.domain.PayMethod, val amo
 
 data class ExpenseCategoryTotal(val category: String?, val amount: Long)
 
-data class PendingCounts(val parties: Int, val products: Int, val transactions: Int) {
-    val total: Int get() = parties + products + transactions
+/** [rejected] rows were refused by the server: they exist only on this phone until a later sync succeeds. */
+data class PendingCounts(val parties: Int, val products: Int, val transactions: Int, val rejected: Int = 0) {
+    val total: Int get() = parties + products + transactions + rejected
 }

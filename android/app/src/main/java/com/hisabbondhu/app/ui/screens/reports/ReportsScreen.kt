@@ -88,8 +88,8 @@ data class ReportsUi(
 class ReportsViewModel(c: AppContainer) : ViewModel() {
     val period = MutableStateFlow(ReportPeriod.THIS_MONTH)
 
-    private val periodData = period.flatMapLatest { p ->
-        val (from, to) = Dates.range(p)
+    private val periodData = combine(period, Dates.today(), ::Pair).flatMapLatest { (p, day) ->
+        val (from, to) = Dates.range(p, day)
         combine(c.ledger.summary(from, to), c.ledger.methodTotals(from, to), c.ledger.expenseByCategory(from, to)) { s, m, e ->
             Triple(p, s, m to e)
         }

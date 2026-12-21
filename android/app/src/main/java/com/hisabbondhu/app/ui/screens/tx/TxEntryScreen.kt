@@ -1,5 +1,8 @@
 package com.hisabbondhu.app.ui.screens.tx
 
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -17,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
@@ -52,11 +56,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -65,28 +69,35 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import com.hisabbondhu.app.R
 import com.hisabbondhu.app.core.Dates
-import com.hisabbondhu.app.data.local.TxRow
+import com.hisabbondhu.app.core.Limits
 import com.hisabbondhu.app.data.repo.LedgerValidationException.Reason
 import com.hisabbondhu.app.domain.EXPENSE_CATEGORIES
+import com.hisabbondhu.app.domain.Memo
 import com.hisabbondhu.app.domain.PartyType
 import com.hisabbondhu.app.domain.PayMethod
 import com.hisabbondhu.app.domain.TxType
+import com.hisabbondhu.app.ui.appContainer
 import com.hisabbondhu.app.ui.appViewModel
 import com.hisabbondhu.app.ui.color
 import com.hisabbondhu.app.ui.components.AmountField
 import com.hisabbondhu.app.ui.components.AppTopBar
+import com.hisabbondhu.app.ui.components.ConfirmDialog
 import com.hisabbondhu.app.ui.components.NameAvatar
+import com.hisabbondhu.app.ui.components.SectionCard
 import com.hisabbondhu.app.ui.date
 import com.hisabbondhu.app.ui.expenseCategoryRes
 import com.hisabbondhu.app.ui.icon
 import com.hisabbondhu.app.ui.labelRes
 import com.hisabbondhu.app.ui.money
 import com.hisabbondhu.app.ui.nav.Routes
+import com.hisabbondhu.app.ui.num
 import com.hisabbondhu.app.ui.qty
 import com.hisabbondhu.app.ui.screens.products.QtyField
 import com.hisabbondhu.app.ui.theme.LocalMoneyColors
 import com.hisabbondhu.app.ui.unitRes
 import com.hisabbondhu.app.util.Messages
+import com.hisabbondhu.app.util.PdfReceipt
+import com.hisabbondhu.app.util.Review
 import com.hisabbondhu.app.util.Share
 import kotlinx.coroutines.launch
 
@@ -98,6 +109,8 @@ fun TxEntryScreen(nav: NavHostController) {
     val products by vm.products.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val container = appContainer()
+    val activity = LocalActivity.current
     val mc = LocalMoneyColors.current
     val type = vm.type
     val accent = type.color()
@@ -105,11 +118,15 @@ fun TxEntryScreen(nav: NavHostController) {
     var showPartyPicker by remember { mutableStateOf(false) }
     var showProductPicker by remember { mutableStateOf(false) }
     var showDate by remember { mutableStateOf(false) }
+    var confirmLeave by remember { mutableStateOf(false) }
     val amountFocus = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
         if (!vm.showsProduct && type != TxType.STOCK_ADJUST) runCatching { amountFocus.requestFocus() }
     }
+
+    val leave: () -> Unit = { if (vm.lines.isNotEmpty() && vm.saved == null) confirmLeave = true else nav.popBackStack() }
+    BackHandler(enabled = vm.lines.isNotEmpty() && vm.saved == null) { confirmLeave = true }
 
     val stock = products.firstOrNull { it.product.id == vm.product?.id }?.stockMilli
 
@@ -117,7 +134,7 @@ fun TxEntryScreen(nav: NavHostController) {
         topBar = {
             AppTopBar(
                 title = stringResource(type.labelRes()),
-                onBack = { nav.popBackStack() },
+                onBack = leave,
                 containerColor = accent,
                 contentColor = Color.White,
             )
@@ -194,6 +211,9 @@ fun TxEntryScreen(nav: NavHostController) {
                 )
             }
 
+            // Products already in the memo
+            if (vm.lines.isNotEmpty()) CartCard(vm.lines, onEdit = vm::editLine, onRemove = vm::removeLine)
+
             // Product
             if (vm.showsProduct) {
                 val pr = vm.product
@@ -215,7 +235,17 @@ fun TxEntryScreen(nav: NavHostController) {
                         QtyField(vm.qty, { vm.qty = it }, stringResource(R.string.quantity) + " (" + stringResource(unitRes(pr.unit)) + ")", Modifier.weight(1f))
                         AmountField(vm.rate, { vm.rate = it }, stringResource(R.string.rate), Modifier.weight(1f))
                     }
-                    AmountField(vm.discount, { vm.discount = it }, stringResource(R.string.discount))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        AmountField(vm.discount, { vm.discount = it }, stringResource(R.string.discount), Modifier.weight(1f))
+                        OutlinedButton(
+                            onClick = { if (vm.addLine()) showProductPicker = true },
+                            modifier = Modifier.weight(1f).height(54.dp).testTag("add_line"),
+                        ) {
+                            Icon(Icons.Rounded.Add, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(stringResource(R.string.add_more_products), maxLines = 1)
+                        }
+                    }
                 }
             }
 
@@ -229,7 +259,7 @@ fun TxEntryScreen(nav: NavHostController) {
             }
 
             // Amount (when no product line)
-            if (type != TxType.STOCK_ADJUST && vm.product == null) {
+            if (type != TxType.STOCK_ADJUST && vm.product == null && vm.lines.isEmpty()) {
                 AmountField(
                     value = vm.amount,
                     onValueChange = { vm.amount = it; vm.error = null },
@@ -285,7 +315,7 @@ fun TxEntryScreen(nav: NavHostController) {
             )
             OutlinedTextField(
                 value = vm.note,
-                onValueChange = { vm.note = it },
+                onValueChange = { vm.note = it.take(Limits.TX_NOTE) },
                 label = { Text(stringResource(if (type == TxType.STOCK_ADJUST || type == TxType.SALE_RETURN || type == TxType.PURCHASE_RETURN) R.string.reason else R.string.note)) },
                 modifier = Modifier.fillMaxWidth(),
                 minLines = 1,
@@ -326,9 +356,26 @@ fun TxEntryScreen(nav: NavHostController) {
         ) { DatePicker(state = state) }
     }
 
-    vm.saved?.let { tx ->
+    if (confirmLeave) {
+        ConfirmDialog(
+            title = stringResource(R.string.discard_memo_title),
+            message = stringResource(R.string.discard_memo_message),
+            confirmLabel = stringResource(R.string.discard_memo_confirm),
+            destructive = true,
+            onConfirm = { confirmLeave = false; nav.popBackStack() },
+            onDismiss = { confirmLeave = false },
+        )
+    }
+
+    vm.saved?.let { rows ->
+        val row = Memo.merge(rows)
+        val tx = row.tx
+        val finish: () -> Unit = {
+            nav.popBackStack()
+            activity?.let { Review.maybeAsk(it, container) }
+        }
         AlertDialog(
-            onDismissRequest = { nav.popBackStack() },
+            onDismissRequest = finish,
             icon = { Icon(Icons.Rounded.CheckCircle, null, tint = mc.positive, modifier = Modifier.size(40.dp)) },
             title = { Text(stringResource(R.string.saved_title)) },
             text = {
@@ -337,20 +384,30 @@ fun TxEntryScreen(nav: NavHostController) {
                     if (tx.totalPaisa - tx.paidPaisa > 0 && vm.party != null) {
                         Text(stringResource(R.string.due_amount, money(tx.totalPaisa - tx.paidPaisa)), color = mc.negative)
                     }
+                    if (rows.size > 1) {
+                        Text(stringResource(R.string.product_count, num(rows.size)), style = MaterialTheme.typography.bodySmall)
+                    }
                     Text(stringResource(R.string.saved_offline_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             },
             confirmButton = {
-                Button(onClick = { nav.popBackStack() }) { Text(stringResource(R.string.done)) }
+                Button(onClick = finish) { Text(stringResource(R.string.done)) }
             },
             dismissButton = {
-                Row {
+                FlowRow {
+                    if (type == TxType.SALE) {
+                        TextButton(onClick = {
+                            scope.launch {
+                                val file = PdfReceipt.create(context, vm.receipt(rows))
+                                Share.file(context, file, "application/pdf", context.getString(R.string.receipt_title))
+                            }
+                        }) { Text(stringResource(R.string.receipt_pdf)) }
+                    }
                     if (vm.party != null) {
                         TextButton(onClick = {
                             val party = vm.party ?: return@TextButton
                             scope.launch {
                                 val balance = vm.partyBalance(party.id)
-                                val row = TxRow(tx, party.name, party.phone, vm.product?.name, vm.product?.unit, false)
                                 val msg = Messages.forTransaction(context, row, party.type, balance, vm.businessName())
                                 Share.text(context, msg)
                             }
@@ -360,6 +417,26 @@ fun TxEntryScreen(nav: NavHostController) {
                 }
             },
         )
+    }
+}
+
+@Composable
+private fun CartCard(lines: List<CartLine>, onEdit: (Int) -> Unit, onRemove: (Int) -> Unit) {
+    SectionCard {
+        lines.forEachIndexed { i, line ->
+            Row(Modifier.fillMaxWidth().clickable { onEdit(i) }, verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+                    Text(line.product.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        lineDetail(line.qtyMilli, line.product.unit, line.ratePaisa, line.discountPaisa),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Text(money(line.totalPaisa), style = MaterialTheme.typography.titleMedium)
+                IconButton(onClick = { onRemove(i) }) { Icon(Icons.Rounded.Close, stringResource(R.string.remove_product, line.product.name)) }
+            }
+        }
     }
 }
 
@@ -425,6 +502,7 @@ private fun errorText(reason: Reason): String = stringResource(
         Reason.PARTY_REQUIRED -> R.string.error_party_required
         Reason.PRODUCT_REQUIRED -> R.string.error_product_required
         Reason.QTY_REQUIRED -> R.string.error_qty_required
+        Reason.AMOUNT_TOO_LARGE -> R.string.error_amount_too_large
         Reason.ALREADY_REVERSED -> R.string.error_already_reversed
         Reason.NOT_FOUND -> R.string.not_found
     },

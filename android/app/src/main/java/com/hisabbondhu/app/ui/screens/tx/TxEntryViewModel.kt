@@ -13,16 +13,23 @@ import com.hisabbondhu.app.core.Qty
 import com.hisabbondhu.app.data.local.PartyEntity
 import com.hisabbondhu.app.data.local.ProductEntity
 import com.hisabbondhu.app.data.local.ProductWithStock
-import com.hisabbondhu.app.data.local.TxEntity
+import com.hisabbondhu.app.data.local.TxRow
 import com.hisabbondhu.app.data.repo.LedgerValidationException
 import com.hisabbondhu.app.data.repo.TxDraft
 import com.hisabbondhu.app.domain.Ledger
+import com.hisabbondhu.app.domain.Memo
 import com.hisabbondhu.app.domain.PartyType
 import com.hisabbondhu.app.domain.PayMethod
 import com.hisabbondhu.app.domain.TxType
+import com.hisabbondhu.app.util.ReceiptData
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+
+/** A product already put into the memo. */
+data class CartLine(val product: ProductEntity, val qtyMilli: Long, val ratePaisa: Long, val discountPaisa: Long) {
+    val totalPaisa: Long get() = maxOf(0, Qty.lineTotal(qtyMilli, ratePaisa) - discountPaisa)
+}
 
 class TxEntryViewModel(private val c: AppContainer, state: SavedStateHandle) : ViewModel() {
     val type: TxType = TxType.valueOf(checkNotNull(state.get<String>("type")))
@@ -43,7 +50,11 @@ class TxEntryViewModel(private val c: AppContainer, state: SavedStateHandle) : V
     var occurredAt by mutableStateOf(Dates.now())
     var increase by mutableStateOf(true)
     var error by mutableStateOf<LedgerValidationException.Reason?>(null)
-    var saved by mutableStateOf<TxEntity?>(null)
+    /** Products added with "+ more products"; the one being typed is not in here yet. */
+    var lines by mutableStateOf<List<CartLine>>(emptyList())
+        private set
+    /** What was just saved: one row per product. */
+    var saved by mutableStateOf<List<TxRow>?>(null)
     var saving by mutableStateOf(false)
 
     val parties = c.ledger.allParties().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -77,9 +88,41 @@ class TxEntryViewModel(private val c: AppContainer, state: SavedStateHandle) : V
         discount = ""
     }
 
+    private fun currentLine(): CartLine? =
+        product?.let { CartLine(it, qtyMilli, Money.parseToPaisa(rate) ?: 0, Money.parseToPaisa(discount) ?: 0) }
+
+    /** Moves the product being typed into the memo. false (and an error shown) when it is not complete. */
+    fun addLine(): Boolean {
+        val line = currentLine() ?: return true
+        error = when {
+            line.qtyMilli <= 0 -> LedgerValidationException.Reason.QTY_REQUIRED
+            line.totalPaisa <= 0 -> LedgerValidationException.Reason.AMOUNT_REQUIRED
+            else -> null
+        }
+        if (error != null) return false
+        lines = lines + line
+        clearProduct()
+        qty = "1"
+        return true
+    }
+
+    fun editLine(index: Int) {
+        val line = lines.getOrNull(index) ?: return
+        if (!addLine()) return
+        lines = lines.filterIndexed { i, _ -> i != index }
+        product = line.product
+        qty = Qty.toInput(line.qtyMilli)
+        rate = Money.toInput(line.ratePaisa)
+        discount = Money.toInput(line.discountPaisa)
+    }
+
+    fun removeLine(index: Int) {
+        lines = lines.filterIndexed { i, _ -> i != index }
+    }
+
     fun quickAddParty(name: String, phone: String, partyType: PartyType) {
         viewModelScope.launch {
-            val id = c.ledger.saveParty(null, partyType, name, phone, null, null, 0, null)
+            val id = c.ledger.saveParty(null, partyType, name, phone, null, null, 0)
             party = c.ledger.getParty(id)
             error = null
         }
@@ -90,7 +133,7 @@ class TxEntryViewModel(private val c: AppContainer, state: SavedStateHandle) : V
     val totalPaisa: Long
         get() = when {
             type == TxType.STOCK_ADJUST -> 0
-            product != null -> maxOf(0, Qty.lineTotal(qtyMilli, Money.parseToPaisa(rate) ?: 0) - (Money.parseToPaisa(discount) ?: 0))
+            product != null || lines.isNotEmpty() -> lines.sumOf { it.totalPaisa } + (currentLine()?.totalPaisa ?: 0)
             else -> Money.parseToPaisa(amount) ?: 0
         }
 
@@ -106,13 +149,9 @@ class TxEntryViewModel(private val c: AppContainer, state: SavedStateHandle) : V
     fun save() {
         if (saving) return
         error = null
-        val draft = TxDraft(
+        val base = TxDraft(
             type = type,
             partyId = party?.id,
-            productId = product?.id,
-            qtyMilli = if (type == TxType.STOCK_ADJUST) (if (increase) qtyMilli else -qtyMilli) else if (product != null) qtyMilli else 0,
-            ratePaisa = if (product != null) Money.parseToPaisa(rate) ?: 0 else 0,
-            discountPaisa = if (product != null) Money.parseToPaisa(discount) ?: 0 else 0,
             totalPaisa = totalPaisa,
             paidPaisa = paidPaisa,
             method = method,
@@ -120,10 +159,35 @@ class TxEntryViewModel(private val c: AppContainer, state: SavedStateHandle) : V
             note = note,
             occurredAt = occurredAt,
         )
+        val items = lines + listOfNotNull(currentLine())
+        val drafts = when {
+            type == TxType.STOCK_ADJUST ->
+                listOf(base.copy(productId = product?.id, qtyMilli = if (increase) qtyMilli else -qtyMilli))
+            items.isEmpty() -> listOf(base)
+            else -> {
+                val paidParts = Memo.allocatePaid(items.map { it.totalPaisa }, paidPaisa)
+                items.mapIndexed { i, line ->
+                    base.copy(
+                        productId = line.product.id,
+                        qtyMilli = line.qtyMilli,
+                        ratePaisa = line.ratePaisa,
+                        discountPaisa = line.discountPaisa,
+                        totalPaisa = line.totalPaisa,
+                        paidPaisa = paidParts[i],
+                        note = if (i == 0) note else null,
+                    )
+                }
+            }
+        }
         saving = true
         viewModelScope.launch {
             try {
-                saved = c.ledger.addTransaction(draft)
+                val rows = c.ledger.addMemo(drafts)
+                val names = (items.map { it.product } + listOfNotNull(product)).associateBy { it.id }
+                saved = rows.map { tx ->
+                    val p = tx.productId?.let { names[it] }
+                    TxRow(tx, party?.name, party?.phone, p?.name, p?.unit, isReversed = false)
+                }
             } catch (e: LedgerValidationException) {
                 error = e.reason
             } finally {
@@ -135,6 +199,7 @@ class TxEntryViewModel(private val c: AppContainer, state: SavedStateHandle) : V
     /** Clear the form for the next entry but keep the type (fast repeated entry at the counter). */
     fun reset() {
         saved = null
+        lines = emptyList()
         party = null
         product = null
         amount = ""; qty = "1"; rate = ""; discount = ""; paid = ""; note = ""
@@ -145,4 +210,5 @@ class TxEntryViewModel(private val c: AppContainer, state: SavedStateHandle) : V
 
     suspend fun partyBalance(id: String): Long? = c.ledger.partyWithBalance(id)?.receivablePaisa
     suspend fun businessName(): String = c.settings.currentBusiness()?.name.orEmpty()
+    suspend fun receipt(rows: List<TxRow>): ReceiptData = c.receiptData(rows)
 }

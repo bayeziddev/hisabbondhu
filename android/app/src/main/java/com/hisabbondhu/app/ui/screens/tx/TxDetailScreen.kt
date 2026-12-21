@@ -6,12 +6,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Undo
@@ -35,6 +37,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import com.hisabbondhu.app.R
 import com.hisabbondhu.app.data.repo.LedgerValidationException
+import com.hisabbondhu.app.domain.Memo
 import com.hisabbondhu.app.domain.SyncState
 import com.hisabbondhu.app.domain.TxType
 import com.hisabbondhu.app.ui.appContainer
@@ -44,6 +47,7 @@ import com.hisabbondhu.app.ui.components.ConfirmDialog
 import com.hisabbondhu.app.ui.components.EmptyState
 import com.hisabbondhu.app.ui.components.IconBadge
 import com.hisabbondhu.app.ui.components.LabelValue
+import androidx.compose.material3.HorizontalDivider
 import com.hisabbondhu.app.ui.components.SectionCard
 import com.hisabbondhu.app.ui.dateTime
 import com.hisabbondhu.app.ui.expenseCategoryRes
@@ -51,9 +55,12 @@ import com.hisabbondhu.app.ui.icon
 import com.hisabbondhu.app.ui.labelRes
 import com.hisabbondhu.app.ui.money
 import com.hisabbondhu.app.ui.nav.Routes
+import com.hisabbondhu.app.ui.num
 import com.hisabbondhu.app.ui.qty
 import com.hisabbondhu.app.ui.theme.LocalMoneyColors
+import com.hisabbondhu.app.ui.unitRes
 import com.hisabbondhu.app.util.Messages
+import com.hisabbondhu.app.util.PdfReceipt
 import com.hisabbondhu.app.util.Share
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -64,12 +71,13 @@ fun TxDetailScreen(nav: NavHostController) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val id = remember { nav.currentBackStackEntry?.arguments?.getString("id").orEmpty() }
-    val row by remember(id) { container.ledger.transaction(id) }.collectAsStateWithLifecycle(initialValue = null)
+    val rows by remember(id) { container.ledger.entry(id) }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val isMemo = rows.size > 1
     var confirmReverse by remember { mutableStateOf(false) }
     val mc = LocalMoneyColors.current
 
     Scaffold(topBar = { AppTopBar(stringResource(R.string.transaction_details), onBack = { nav.popBackStack() }) }) { padding ->
-        val r = row
+        val r = rows.takeIf { it.isNotEmpty() }?.let { Memo.merge(it) }
         if (r == null) {
             EmptyState(Icons.Rounded.ReceiptLong, stringResource(R.string.loading), "", Modifier.padding(padding))
             return@Scaffold
@@ -91,8 +99,24 @@ fun TxDetailScreen(nav: NavHostController) {
                     Spacer(Modifier.height(8.dp))
                 }
                 r.partyName?.let { LabelValue(stringResource(R.string.party), it) }
-                r.productName?.let { LabelValue(stringResource(R.string.product), it) }
-                if (t.qtyMilli != 0L) LabelValue(stringResource(R.string.quantity), qty(t.qtyMilli) + " " + (r.productUnit ?: ""))
+                if (isMemo) {
+                    rows.forEach { line ->
+                        LabelValue(
+                            line.productName.orEmpty() + "\n" +
+                                lineDetail(line.tx.qtyMilli, line.productUnit, line.tx.ratePaisa, line.tx.discountPaisa),
+                            money(line.tx.totalPaisa),
+                        )
+                    }
+                    HorizontalDivider(Modifier.padding(vertical = 6.dp))
+                } else {
+                    r.productName?.let { LabelValue(stringResource(R.string.product), it) }
+                }
+                if (t.qtyMilli != 0L) {
+                    LabelValue(
+                        stringResource(R.string.quantity),
+                        qty(t.qtyMilli) + r.productUnit?.let { " " + stringResource(unitRes(it)) }.orEmpty(),
+                    )
+                }
                 if (t.ratePaisa != 0L) LabelValue(stringResource(R.string.rate), money(t.ratePaisa))
                 if (t.discountPaisa != 0L) LabelValue(stringResource(R.string.discount), money(t.discountPaisa))
                 if (t.type != TxType.STOCK_ADJUST) {
@@ -106,10 +130,10 @@ fun TxDetailScreen(nav: NavHostController) {
                 LabelValue(
                     stringResource(R.string.sync_status),
                     stringResource(
-                        when (t.syncState) {
-                            SyncState.SYNCED -> R.string.sync_done
-                            SyncState.PENDING -> R.string.sync_saved_on_phone
-                            SyncState.REJECTED -> R.string.sync_retry_needed
+                        when {
+                            rows.any { it.tx.syncState == SyncState.REJECTED } -> R.string.sync_retry_needed
+                            rows.any { it.tx.syncState == SyncState.PENDING } -> R.string.sync_saved_on_phone
+                            else -> R.string.sync_done
                         },
                     ),
                 )
@@ -138,6 +162,22 @@ fun TxDetailScreen(nav: NavHostController) {
                     }
                 }
             }
+            if (t.type == TxType.SALE && !r.isReversed && t.reversalOf == null) {
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = {
+                        scope.launch {
+                            val file = PdfReceipt.create(context, container.receiptData(rows))
+                            Share.file(context, file, "application/pdf", context.getString(R.string.receipt_title))
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(Icons.Rounded.PictureAsPdf, null)
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.receipt_pdf))
+                }
+            }
             if (t.partyId != null) {
                 Spacer(Modifier.height(8.dp))
                 OutlinedButton(onClick = { nav.navigate(Routes.party(t.partyId)) }, modifier = Modifier.padding(top = 4.dp)) {
@@ -156,7 +196,8 @@ fun TxDetailScreen(nav: NavHostController) {
     if (confirmReverse) {
         ConfirmDialog(
             title = stringResource(R.string.cancel_transaction_title),
-            message = stringResource(R.string.cancel_transaction_message),
+            message = (if (isMemo) stringResource(R.string.cancel_memo_message, num(rows.size)) + "\n\n" else "") +
+                stringResource(R.string.cancel_transaction_message),
             confirmLabel = stringResource(R.string.cancel_transaction),
             destructive = true,
             onConfirm = {

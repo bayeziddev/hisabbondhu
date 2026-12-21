@@ -8,6 +8,7 @@ import android.widget.Toast
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.content.FileProvider
 import com.hisabbondhu.app.R
+import com.hisabbondhu.app.core.Money
 import java.io.File
 
 object Share {
@@ -24,14 +25,14 @@ object Share {
     }
 
     fun sms(context: Context, phone: String?, text: String) {
-        val uri = Uri.parse("smsto:" + (phone ?: ""))
+        val uri = Uri.parse("smsto:" + Money.toAsciiDigits(phone.orEmpty()))
         val intent = Intent(Intent.ACTION_SENDTO, uri).apply { putExtra("sms_body", text) }
         start(context, intent)
     }
 
     /** Opens WhatsApp chat with a BD number pre-filled, falls back to the share sheet. */
     fun whatsApp(context: Context, phone: String?, text: String) {
-        val digits = phone?.filter { it.isDigit() }.orEmpty()
+        val digits = Money.toAsciiDigits(phone.orEmpty()).filter { it in '0'..'9' }
         val intl = when {
             digits.startsWith("880") -> digits
             digits.startsWith("0") -> "88$digits"
@@ -47,7 +48,7 @@ object Share {
     }
 
     fun dial(context: Context, phone: String) {
-        start(context, Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone")))
+        start(context, Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Money.toAsciiDigits(phone))))
     }
 
     fun email(context: Context, to: String, subject: String, body: String = "") {

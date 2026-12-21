@@ -71,7 +71,7 @@ class AccountViewModel(val c: AppContainer) : ViewModel() {
     val ui: StateFlow<AccountUi> = combine(
         c.settings.auth, c.settings.syncInfo, c.ledger.pending(), c.scheduler.running, c.connectivity.online,
     ) { auth, info, pending, running, online ->
-        AccountUi(auth, info, pending.total, syncUiState(auth.loggedIn, online, running, pending.total, info.lastError))
+        AccountUi(auth, info, pending.total, syncUiState(auth.loggedIn, online, running, pending.total, info.lastError, pending.rejected))
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AccountUi())
 
     fun syncNow() = c.scheduler.requestSync(delaySeconds = 0)

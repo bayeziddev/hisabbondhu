@@ -49,10 +49,10 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hisabbondhu.app.R
+import com.hisabbondhu.app.core.Money
 import com.hisabbondhu.app.ui.num
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -275,7 +276,7 @@ fun AmountField(
 ) {
     OutlinedTextField(
         value = value,
-        onValueChange = { new -> onValueChange(new.filter { it.isDigit() || it == '.' || it in '০'..'৯' }) },
+        onValueChange = { onValueChange(Money.cleanInput(it)) },
         modifier = modifier.fillMaxWidth(),
         label = { Text(label) },
         prefix = { Text("৳ ", style = if (big) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.bodyLarge) },

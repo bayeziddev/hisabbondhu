@@ -42,6 +42,9 @@ class SyncEngine(
         return mutex.withLock { syncLocked() }
     }
 
+    /** Runs [block] while no sync is active, so a running sync can never write into data that is being wiped. */
+    suspend fun <T> withoutSync(block: suspend () -> T): T = mutex.withLock { block() }
+
     private suspend fun syncLocked(): SyncOutcome {
         val auth = settings.currentAuth()
         if (!auth.loggedIn) return SyncOutcome.NotLoggedIn
@@ -59,7 +62,6 @@ class SyncEngine(
             SyncOutcome.Failure("session_expired", retryable = false)
         } catch (e: HttpException) {
             val code = e.apiErrorCode() ?: "http_${e.code()}"
-            if (e.code() == 401) settings.clearAuth()
             settings.setSyncResult(null, code)
             SyncOutcome.Failure(code, retryable = e.code() >= 500 || e.code() == 429)
         } catch (e: IOException) {
@@ -90,6 +92,7 @@ class SyncEngine(
 
     private suspend fun push(businessId: String) {
         val deviceId = settings.deviceId()
+        dao.requeueRejected() // refused before; a newer app or server may accept them now
         repeat(MAX_PUSH_ROUNDS) {
             val parties = dao.pendingParties(PUSH_BATCH)
             val products = dao.pendingProducts(PUSH_BATCH)

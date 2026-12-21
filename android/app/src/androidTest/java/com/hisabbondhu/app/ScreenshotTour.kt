@@ -70,6 +70,16 @@ class ScreenshotTour {
         return true
     }
 
+    /** Swipes up until [tag] is on screen: small phones and landscape tablets do not show the whole list. */
+    private fun scrollTo(tag: String) {
+        repeat(6) {
+            if (device.hasObject(By.res(tag))) return
+            val x = device.displayWidth / 2
+            device.swipe(x, device.displayHeight * 6 / 10, x, device.displayHeight * 3 / 10, 40)
+            device.waitForIdle(1_000)
+        }
+    }
+
     private fun type(tag: String, text: String) {
         find(tag)?.text = text
         device.waitForIdle(1_000)
@@ -158,6 +168,7 @@ class ScreenshotTour {
         step("reports") { if (tap("tab_reports")) shot("10_reports") }
         step("more") { if (tap("tab_more")) shot("11_more") }
         step("contact") {
+            scrollTo("nav_contact")
             if (tap("nav_contact")) {
                 shot("12_contact")
                 back()

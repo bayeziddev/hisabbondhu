@@ -36,7 +36,7 @@ sales, dues (baki), payments, expenses, purchases and stock. Works with no inter
 | Every endpoint must appear in the [API table](#api-reference). Run `node backend/scripts/check-api.mjs`. | CI fails if the server, the app, the website and this table disagree. |
 | **Strings:** edit `android/tools/strings_source.py`, then run `python3 android/tools/gen_strings.py`. Never edit `res/values*/strings.xml` by hand. | The XML is generated; hand edits are overwritten. |
 | **Website pages:** edit `website/tools/build_pages.py`, then run `python3 website/tools/build_pages.py`. Never edit `website/*.html` by hand. | The pages are generated; hand edits are overwritten. |
-| **Database changes:** add a new `backend/migrations/000N_*.sql`; never edit an applied migration. A Room (phone) schema change needs a version bump + migration in `AppDatabase.kt`. | Production D1 already ran 0001–0003; users' phones hold version 1. |
+| **Database changes:** add a new `backend/migrations/000N_*.sql`; never edit an applied migration. A Room (phone) schema change needs a version bump + migration in `AppDatabase.kt`. | Production D1 already ran 0001–0003 (0004–0005 run on the next deploy); users' phones hold version 1 (1.0.x) or 2 (1.1.0+). |
 | Money = integer **paisa**, quantity = integer **milli-units**, time = **epoch ms (UTC)**; "today" uses Asia/Dhaka. | No rounding errors; same numbers on every device. |
 | Ledger is **append-only**; corrections are reversal entries (`reversal_of`). | Audit trail; sync can never lose an entry. |
 | New personal data collected → update privacy policy, terms and Data safety CSV (`docs/play-store/data-safety/build_csv.py`). | Play policy. |
@@ -72,6 +72,7 @@ sales, dues (baki), payments, expenses, purchases and stock. Works with no inter
 | `src/lib/otp.ts` | Create/consume one-time codes, rate limits, Play reviewer fixed code |
 | `src/lib/phone.ts` | Bangladeshi mobile number normalisation/masking |
 | `src/lib/sms.ts` | SMS gateways (BulkSMSBD, SSL Wireless, webhook) — off until `PHONE_OTP_ENABLED` |
+| `src/lib/sessions.ts` | Refresh-token rules: current / retry after a lost response / reused (stolen) |
 | `src/lib/users.ts` | User row → public JSON (`publicUser`, incl. `pro_until`/`pro_active`) |
 | `src/lib/validate.ts` | zod schemas: business, party, product, transaction, push/pull, contact |
 | `src/lib/referral.ts` | Referral rules (`REFERRAL`), code generator, points balance, decide/sweep referrals |
@@ -85,6 +86,8 @@ sales, dues (baki), payments, expenses, purchases and stock. Works with no inter
 | `migrations/0001_init.sql` | Core schema (users, sessions, businesses, members, parties, products, transactions, audit, support, deletion log) |
 | `migrations/0002_email_accounts.sql` | Accounts by verified email; `otp_codes` by channel/target |
 | `migrations/0003_referrals.sql` | `referral_codes`, `referrals`, `referral_claims`, `points_ledger`, `users.pro_until` |
+| `migrations/0004_refresh_retry.sql` | `sessions.prev_refresh_hash`, `sessions.rotated_at` |
+| `migrations/0005_transaction_memo.sql` | `transactions.memo_id` (products sold together) |
 | `scripts/e2e.mjs` | End-to-end test against a local Worker + D1 |
 | `scripts/check-api.mjs` | API contract check (server ↔ app ↔ website ↔ this README) |
 | `test/lib.test.ts` | Unit tests (vitest) |
@@ -95,11 +98,12 @@ sales, dues (baki), payments, expenses, purchases and stock. Works with no inter
 |---|---|
 | `HisabApp.kt`, `MainActivity.kt` | Application (creates `AppContainer`), single activity |
 | `AppContainer.kt` | Manual DI: settings, Room DB, network, repositories, sync scheduler; reads the Play install referrer once |
-| `core/` | `Money` (paisa ⇄ ৳, Bengali digits), `Dates` (Asia/Dhaka), `Ids` (UUIDs) |
-| `domain/Types.kt` | Enums: `PartyType`, `TxType`, `PayMethod`, `SyncState` |
-| `data/local/` | Room: `AppDatabase` (v1), `Entities` (parties, products, transactions), `LedgerDao` |
-| `data/prefs/SettingsStore.kt` | DataStore: language, business profile, auth tokens, sync cursors, reminders, referral codes |
-| `data/remote/` | `HisabApi` (Retrofit endpoints), `Network` (OkHttp, auth + token refresh, `apiErrorCode()`), `dto/Dtos.kt` |
+| `core/` | `Money` (paisa ⇄ ৳, Bengali digits, number-field cleaning), `Dates` (Asia/Dhaka, `today()` flow), `Ids` (UUIDs), `Limits` (same maximum lengths/amounts as the server's `validate.ts`) |
+| `domain/Types.kt` | Enums: `PartyType`, `TxType`, `PayMethod`, `SyncState`; `Ledger` rules |
+| `domain/Memo.kt` | Several products in one entry: spread the paid money, merge the rows, receipt number |
+| `data/local/` | Room: `AppDatabase` (v2 + migrations), `Entities` (parties, products, transactions), `LedgerDao` |
+| `data/prefs/SettingsStore.kt` | DataStore: language, business profile, auth tokens, sync cursors, reminders, referral codes, last review request |
+| `data/remote/` | `HisabApi` (Retrofit endpoints), `Network` (OkHttp, auth, `apiErrorCode()`), `TokenAuthenticator` (token refresh; only a 401 from `/refresh` signs out), `dto/Dtos.kt` |
 | `data/repo/` | `AuthRepository`, `LedgerRepository`, `SyncEngine` (push/pull), `ReferralRepository`, `Mappers` |
 | `sync/` | `SyncWorker` (WorkManager sync), `SyncScheduler`, `ReminderWorker` (daily due reminders), `ConnectivityObserver` |
 | `ui/nav/AppNav.kt` | Navigation graph + `Routes` |
@@ -107,9 +111,9 @@ sales, dues (baki), payments, expenses, purchases and stock. Works with no inter
 | `ui/components/Components.kt` | Shared UI: `AppTopBar`, `SectionCard`, `NavRow`, `AmountField`, `ConfirmDialog`, `SyncChip`… |
 | `ui/Labels.kt` | `num()`, `date()`, `money()` helpers (Bangla digits) |
 | `ui/theme/` | Colours, typography, theme |
-| `util/` | `Share` (WhatsApp/SMS/email/Play links, **`PLAY_PACKAGE`**), `PdfStatement`, `Exporter` (CSV/JSON), `Messages` (reminder texts), `InstallReferrer`, `ReferralCode` |
+| `util/` | `Share` (WhatsApp/SMS/email/Play links, **`PLAY_PACKAGE`**), `PdfStatement`, `PdfReceipt` (sale receipt), `Review` (Play In-App Review + when to ask), `Exporter` (CSV/JSON), `Messages` (reminder texts), `InstallReferrer`, `ReferralCode` |
 
-Other Android folders: `app/src/test/` (JVM unit tests), `app/src/androidTest/` (`ScreenshotTour`, `GuideTour` UI tours + `DemoData`),
+Other Android folders: `app/src/test/` (JVM tests: rules, token refresh, and with Robolectric the real Room database + 1→2 upgrade, sale screen, receipt), `app/schemas/` (exported Room schemas — commit every new version), `app/src/androidTest/` (`ScreenshotTour`, `GuideTour` UI tours + `DemoData`),
 `tools/` (`strings_source.py` + `gen_strings.py`, `screenshot-tour.sh`, `guide-tour.sh`), `gradle/libs.versions.toml` (dependency versions).
 
 ---
@@ -129,6 +133,9 @@ Other Android folders: `app/src/test/` (JVM unit tests), `app/src/androidTest/` 
 - Every row has a UUID created on the phone → retries never create duplicates (`ON CONFLICT DO NOTHING`).
 - Each push is one atomic D1 batch; each table row gets a `server_seq`, and pull returns rows after the client's cursor.
 - Customers/products use last-write-wins on `updated_at`; transactions are immutable.
+- Products sold together are one row each with a shared `memo_id`; cancelling one cancels the whole memo. A reversal's id is derived from the
+  original's id, so cancelling on two phones counts once.
+- Rows the server refused stay on the phone, are shown as "retry needed" and are sent again on the next sync.
 - Balances, stock and cash are **derived** from the ledger, so data from several phones is always consistent.
 
 ---
@@ -145,7 +152,7 @@ Auth: `Authorization: Bearer <access_token>` (JWT, 15 min) unless marked *none*.
 | `GET` | `/v1/health` | none | — | `{ok, version, db, time}` | deploy smoke test |
 | `POST` | `/v1/auth/request-otp` | none | `{email}` | `{ok, expires_in, resend_after, dev_code?}` (dev only) | app, website |
 | `POST` | `/v1/auth/verify-otp` | none | `{email, code, device_id?, device_name?}` | `{access_token, refresh_token, expires_in, new_user, user}` | app, website |
-| `POST` | `/v1/auth/refresh` | none (refresh token) | `{refresh_token}` | `{access_token, refresh_token, expires_in, user}` — rotates; reuse revokes the session | app (`RefreshApi`) |
+| `POST` | `/v1/auth/refresh` | none (refresh token) | `{refresh_token}` | `{access_token, refresh_token, expires_in, user}` — rotates; the previous token works until the new ones are first used (lost response), reuse after that revokes the session | app (`RefreshApi`) |
 | `POST` | `/v1/auth/logout` | none (refresh token) | `{refresh_token}` | `{ok}` | app |
 | `GET` | `/v1/account` | Bearer | — | `{user, businesses, devices}` | — (right of access) |
 | `GET` | `/v1/account/export` | Bearer | — | JSON file: user, referral, businesses with parties/products/transactions | — (portability) |
@@ -208,12 +215,12 @@ The app maps codes to Bangla/English messages (`authErrorText`, `referralErrorTe
 |---|---|---|
 | `users` | `id` | email (unique), phone, name, marketing opt-in, `pro_until` |
 | `otp_codes` | `id` | hashed login/phone codes (deleted after 24 h) |
-| `sessions` | `id` | hashed refresh token, device id/name, expiry, revoked |
+| `sessions` | `id` | hashed refresh token (+ the previous one until the new one is used), device id/name, expiry, revoked |
 | `businesses` | `id` | shop profile, `owner_user_id`, `last_sync_at` |
 | `business_members` | `(business_id, user_id)` | role: owner / manager / cashier / viewer |
 | `parties` | `(business_id, id)` | customers & suppliers, `server_seq` |
 | `products` | `(business_id, id)` | products & stock settings, `server_seq` |
-| `transactions` | `(business_id, id)` | append-only ledger, `reversal_of`, `received_at`, `server_seq` |
+| `transactions` | `(business_id, id)` | append-only ledger, `reversal_of`, `memo_id` (products sold together, NULL = single entry), `received_at`, `server_seq` |
 | `audit_logs` | `id` | security/audit events (kept 12 months) |
 | `support_messages` | `id` | contact form messages |
 | `deletion_log` | `id` | proof of deletion (email hash only) |
@@ -224,8 +231,8 @@ The app maps codes to Bangla/English messages (`authErrorText`, `referralErrorTe
 
 Apply locally: `cd backend && npx wrangler d1 migrations apply hisabbondhu --local`. Production: the Backend workflow applies them on `main`.
 
-### Phone — Room (`data/local/`, version 1)
-`parties`, `products`, `transactions` (+ `syncState` per row). Settings, tokens and cursors live in DataStore (`SettingsStore`).
+### Phone — Room (`data/local/`, version 2)
+`parties`, `products`, `transactions` (+ `syncState` per row; `memoId` since version 2, `MIGRATION_1_2`). Settings, tokens and cursors live in DataStore (`SettingsStore`).
 
 ---
 
@@ -238,7 +245,7 @@ Apply locally: `cd backend && npx wrangler d1 migrations apply hisabbondhu --loc
 | `home` | `home/HomeScreen` (+ `HomeViewModel`) |
 | `parties` · `party/{id}` · `partyEdit?type&id` | `parties/PartiesScreen` · `PartyDetailScreen` · `PartyEditScreen` |
 | `products` · `product/{id}` · `productEdit?id` | `products/ProductsScreen` · `ProductDetailScreen` · `ProductEditScreen` |
-| `txNew/{type}?partyId&productId` · `tx/{id}` · `transactions` | `tx/TxEntryScreen` (+ `TxEntryViewModel`) · `TxDetailScreen` · `TransactionsScreen` |
+| `txNew/{type}?partyId&productId` · `tx/{id}` · `transactions` | `tx/TxEntryScreen` (+ `TxEntryViewModel`; several products, receipt after saving) · `TxDetailScreen` (whole memo, receipt PDF) · `TransactionsScreen` |
 | `reports` | `reports/ReportsScreen` |
 | `more` | `more/MoreScreen` |
 | `business` · `profile` · `account` | `BusinessSetupScreen` (edit) · `ProfileScreen` (edit) · `more/AccountScreen` |
@@ -249,7 +256,7 @@ Apply locally: `cd backend && npx wrangler d1 migrations apply hisabbondhu --loc
 - `applicationId = "com.hisabbondhu.myapp"`, `namespace = "com.hisabbondhu.app"`, minSdk 24, targetSdk 36, `versionCode` = CI run number.
 - `BuildConfig`: `API_BASE_URL`, `WEBSITE_URL`, `SUPPORT_EMAIL`, `SUPPORT_WHATSAPP` (from CI env / defaults in `app/build.gradle.kts`).
 - The website's legal pages are copied into the APK at build time (`CopyLegalPagesTask`) so they open offline.
-- Main libraries: Compose BOM, Room, WorkManager, DataStore, Retrofit + kotlinx-serialization, OkHttp, Play Install Referrer.
+- Main libraries: Compose BOM, Room, WorkManager, DataStore, Retrofit + kotlinx-serialization, OkHttp, Play Install Referrer, Play In-App Review. Tests: Robolectric, Compose UI test, MockWebServer.
 
 ---
 

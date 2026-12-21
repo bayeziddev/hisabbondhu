@@ -26,6 +26,7 @@ class AuthRepository(
     private val settings: SettingsStore,
     private val network: Network,
     private val scheduler: SyncScheduler,
+    private val syncEngine: SyncEngine,
 ) {
     suspend fun requestOtp(email: String): OtpRequestResponse =
         network.api.requestOtp(OtpRequest(email.trim().lowercase()))
@@ -64,6 +65,7 @@ class AuthRepository(
             }
         }
         settings.saveCursors(SyncCursors())
+        scheduler.schedulePeriodic() // a logout cancelled it
         scheduler.requestSync(delaySeconds = 0)
     }
 
@@ -106,8 +108,11 @@ class AuthRepository(
 
     private suspend fun wipeLocal() {
         scheduler.cancelAll()
-        withContext(Dispatchers.IO) { db.clearAllTables() }
-        settings.clearAll(keepLanguage = true)
-        network.onTokensChanged(null)
+        // Waits for a sync that is still running, so it cannot write the old shop's data back after the wipe.
+        syncEngine.withoutSync {
+            withContext(Dispatchers.IO) { db.clearAllTables() }
+            settings.clearAll(keepLanguage = true)
+            network.onTokensChanged(null)
+        }
     }
 }

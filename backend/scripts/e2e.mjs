@@ -101,6 +101,14 @@ check('business profile in pull', pull.json.business?.name === 'করিম স
 const pull2 = await call('POST', `/v1/businesses/${bizId}/sync/pull`, { cursors: pull.json.cursors }, token);
 check('cursor pull returns nothing new', pull2.json.transactions.length === 0 && pull2.json.parties.length === 0, pull2.json);
 
+// Several products sold together share a memo_id; each stays its own row. Older apps send no memo_id.
+const memoId = uuid();
+const memoLine = () => ({ ...sale, id: uuid(), memo_id: memoId });
+await call('POST', `/v1/businesses/${bizId}/sync/push`, { device_id: 'dev-e2e-0001', transactions: [memoLine(), memoLine()] }, token);
+const pull3 = await call('POST', `/v1/businesses/${bizId}/sync/pull`, { cursors: pull2.json.cursors }, token);
+check('memo: products sold together keep their memo_id', pull3.json.transactions.length === 2 && pull3.json.transactions.every((t) => t.memo_id === memoId), pull3.json);
+check('memo: single entries have none', pull.json.transactions[0]?.memo_id === null, pull.json.transactions[0]);
+
 // Tenant isolation: a second user must not see business 1
 const email2 = `other${rnd()}@example.com`;
 const o2 = await call('POST', '/v1/auth/request-otp', { email: email2 });
@@ -148,7 +156,7 @@ check('referral: second account on the same phone rejected', twin.status === 422
 const fBiz = uuid();
 await call('POST', '/v1/businesses/link', { id: fBiz, name: 'বন্ধুর দোকান', updated_at: t0 }, friend);
 const txN = (n) => Array.from({ length: n }, () => ({ id: uuid(), type: 'SALE', total_paisa: 5000, paid_paisa: 5000, method: 'CASH', occurred_at: t0, created_at: t0, device_id: 'dev-ref-friend' }));
-await call('POST', `/v1/businesses/${fBiz}/sync/push`, { device_id: 'dev-ref-friend', transactions: txN(4) }, friend);
+await call('POST', `/v1/businesses/${fBiz}/sync/push`, { device_id: 'dev-ref-friend', transactions: [...txN(3), ...txN(3).map((t) => ({ ...t, memo_id: fBiz }))] }, friend); // 4 entries: one memo counts once
 const notYet = await call('GET', '/v1/referral', null, inviter);
 check('referral: no reward before the friend is active', notYet.json.points === 0 && notYet.json.stats.pending === 1, notYet.json);
 await call('POST', `/v1/businesses/${fBiz}/sync/push`, { device_id: 'dev-ref-friend', transactions: txN(1) }, friend);
@@ -170,12 +178,21 @@ check('redeem: unknown option', badOption.status === 422 && badOption.json.error
 const delFriend = await call('DELETE', '/v1/account', null, friend);
 check('referral: deleting the invited account works', delFriend.status === 200, delFriend);
 
-// Refresh rotation + reuse detection
+// Refresh rotation. The phone may lose the response on a bad network and retry with the token it still has:
+// that must work until the new tokens are used, and must count as theft afterwards.
 const r1 = await call('POST', '/v1/auth/refresh', { refresh_token: refresh });
 check('refresh works', r1.status === 200 && r1.json.refresh_token !== refresh, r1);
-const replay = await call('POST', '/v1/auth/refresh', { refresh_token: refresh });
-check('old refresh token rejected', replay.status === 401, replay);
-const afterReuse = await call('GET', '/v1/account', null, r1.json.access_token);
+const retry = await call('POST', '/v1/auth/refresh', { refresh_token: refresh });
+check('refresh: retry after a lost response works', retry.status === 200 && retry.json.refresh_token !== r1.json.refresh_token, retry);
+const usable = await call('GET', '/v1/account', null, retry.json.access_token);
+check('refresh: tokens from the retry work', usable.status === 200, usable);
+const parallel = await Promise.all([1, 2].map(() => call('POST', '/v1/auth/refresh', { refresh_token: retry.json.refresh_token })));
+check('refresh: two requests at once do not end the session', parallel.every((r) => r.status === 200), parallel);
+const seen = await Promise.all(parallel.map((r) => call('GET', '/v1/account', null, r.json?.access_token)));
+check('refresh: session alive after two requests at once', seen.every((r) => r.status === 200), seen);
+const replay = await call('POST', '/v1/auth/refresh', { refresh_token: retry.json.refresh_token });
+check('old refresh token rejected once the new tokens are used', replay.status === 401, replay);
+const afterReuse = await call('GET', '/v1/account', null, parallel[0].json?.access_token);
 check('session revoked after reuse', afterReuse.status === 401, afterReuse);
 
 // Fresh login for deletion test

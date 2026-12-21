@@ -116,7 +116,7 @@ export async function decideReferral(env: Env, refereeUserId: string): Promise<'
   }
 
   const active = await db
-    .prepare(`SELECT COUNT(*) AS n FROM transactions t JOIN business_members m ON m.business_id = t.business_id
+    .prepare(`SELECT COUNT(DISTINCT COALESCE(t.memo_id, t.id)) AS n FROM transactions t JOIN business_members m ON m.business_id = t.business_id
               WHERE m.user_id = ? AND m.role = 'owner' AND t.reversal_of IS NULL`)
     .bind(r.referee_user_id)
     .first<{ n: number }>();

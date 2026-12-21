@@ -36,6 +36,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import com.hisabbondhu.app.R
+import com.hisabbondhu.app.core.Limits
 import com.hisabbondhu.app.core.Money
 import com.hisabbondhu.app.core.Qty
 import com.hisabbondhu.app.domain.UNITS
@@ -103,7 +104,7 @@ fun ProductEditScreen(nav: NavHostController) {
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(
-                value = name, onValueChange = { name = it; nameError = false },
+                value = name, onValueChange = { name = it.take(Limits.PRODUCT_NAME); nameError = false },
                 label = { Text(stringResource(R.string.product_name) + " *") },
                 isError = nameError,
                 supportingText = if (nameError) { { Text(stringResource(R.string.error_required)) } } else null,
@@ -133,14 +134,14 @@ fun ProductEditScreen(nav: NavHostController) {
                 modifier = Modifier.padding(vertical = 4.dp),
             )
             OutlinedTextField(
-                value = category, onValueChange = { category = it },
+                value = category, onValueChange = { category = it.take(Limits.CATEGORY) },
                 label = { Text(stringResource(R.string.category)) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(sku, { sku = it }, Modifier.weight(1f), label = { Text("SKU") }, singleLine = true)
+                OutlinedTextField(sku, { sku = it.take(Limits.CODE) }, Modifier.weight(1f), label = { Text("SKU") }, singleLine = true)
                 OutlinedTextField(
-                    barcode, { barcode = it }, Modifier.weight(1f),
+                    barcode, { barcode = it.take(Limits.CODE) }, Modifier.weight(1f),
                     label = { Text(stringResource(R.string.barcode)) }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 )
@@ -154,7 +155,7 @@ fun ProductEditScreen(nav: NavHostController) {
 fun QtyField(value: String, onValueChange: (String) -> Unit, label: String, modifier: Modifier = Modifier) {
     OutlinedTextField(
         value = value,
-        onValueChange = { new -> onValueChange(new.filter { it.isDigit() || it == '.' || it in '০'..'৯' }) },
+        onValueChange = { onValueChange(Qty.cleanInput(it)) },
         label = { Text(label) },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),

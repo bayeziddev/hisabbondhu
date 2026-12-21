@@ -191,6 +191,7 @@ S = {
 "no_transactions_period": ("Nothing recorded in this period.", "এই সময়ে কোনো হিসাব নেই।"),
 "delete_party_title": ("Delete this contact?", "এই নামটি মুছবেন?"),
 "delete_party_message": ("Their past transactions stay in your reports. This cannot be undone.", "আগের লেনদেনগুলো রিপোর্টে থেকে যাবে। এটি ফেরত আনা যাবে না।"),
+"delete_party_balance_warning": ("Balance not settled — %1$s: %2$s. After deleting, it will no longer be counted in your totals.", "হিসাব এখনো মেটেনি — %1$s: %2$s। মুছে ফেললে এই টাকা আর মোট হিসাবে ধরা হবে না।"),
 "open_party_ledger": ("Open ledger", "খাতা খুলুন"),
 
 # Products
@@ -258,6 +259,12 @@ S = {
 "saved_offline_note": ("Saved on your phone. It will back up automatically when online.", "ফোনে সংরক্ষিত। ইন্টারনেট পেলে নিজে থেকেই ব্যাকআপ হবে।"),
 "send_message": ("Send message", "মেসেজ পাঠান"),
 "add_another": ("Add another", "আরেকটি লিখুন"),
+"add_more_products": ("More products", "আরও পণ্য"),
+"product_count": ("%1$s products", "%1$sটি পণ্য"),
+"remove_product": ("Remove %1$s", "%1$s বাদ দিন"),
+"discard_memo_title": ("Leave without saving?", "সংরক্ষণ না করে বের হবেন?"),
+"discard_memo_message": ("The products you added will be lost.", "যোগ করা পণ্যগুলো মুছে যাবে।"),
+"discard_memo_confirm": ("Leave", "বের হবো"),
 "due_amount": ("Due %1$s", "বাকি %1$s"),
 "payable_amount": ("Payable %1$s", "দেনা %1$s"),
 "error_amount_required": ("Enter an amount", "টাকার পরিমাণ লিখুন"),
@@ -265,6 +272,7 @@ S = {
 "error_party_required": ("Select a customer/supplier for credit or payment entries", "বাকি বা টাকা লেনদেনে কাস্টমার/সাপ্লায়ার বাছাই করুন"),
 "error_product_required": ("Select a product", "পণ্য বাছাই করুন"),
 "error_qty_required": ("Enter a quantity", "পরিমাণ লিখুন"),
+"error_amount_too_large": ("This amount is too large. Please check it", "টাকার পরিমাণ অনেক বেশি। আবার দেখে নিন"),
 "error_already_reversed": ("This entry is already cancelled", "এই হিসাবটি আগেই বাতিল করা হয়েছে"),
 
 # Transaction detail / history
@@ -275,6 +283,7 @@ S = {
 "cancel_transaction": ("Cancel entry", "হিসাব বাতিল"),
 "cancel_transaction_title": ("Cancel this entry?", "এই হিসাবটি বাতিল করবেন?"),
 "cancel_transaction_message": ("A reversal entry will be added so your balances, stock and cash are corrected. The original stays in history for safety.", "একটি উল্টো হিসাব যোগ হবে, যাতে বাকি, স্টক ও ক্যাশ ঠিক হয়ে যায়। নিরাপত্তার জন্য মূল হিসাবটি ইতিহাসে থাকবে।"),
+"cancel_memo_message": ("All %1$s products sold or bought together in this entry will be cancelled.", "এই হিসাবের একসাথে লেখা %1$sটি পণ্যই বাতিল হবে।"),
 "transaction_cancelled": ("Entry cancelled", "হিসাব বাতিল হয়েছে"),
 "reversal_explainer": ("Financial entries are never deleted. Mistakes are fixed with a cancel (reversal) entry so your history is always trustworthy.", "আর্থিক হিসাব কখনো মুছে ফেলা হয় না। ভুল হলে বাতিল (উল্টো) হিসাব দিয়ে ঠিক করা হয়, যাতে ইতিহাস সবসময় বিশ্বাসযোগ্য থাকে।"),
 "all_transactions": ("All transactions", "সব লেনদেন"),
@@ -402,6 +411,14 @@ S = {
 "pdf_col_got": ("Received", "পেয়েছি"),
 "pdf_col_balance": ("Balance", "ব্যালেন্স"),
 "pdf_footer": ("Generated with HisabBondhu — দোকানের হিসাব, সবসময় হাতের কাছে", "হিসাববন্ধু অ্যাপে তৈরি — দোকানের হিসাব, সবসময় হাতের কাছে"),
+"receipt_title": ("Cash memo", "ক্যাশ মেমো"),
+"receipt_pdf": ("Receipt (PDF)", "রসিদ (PDF)"),
+"receipt_no": ("No. %1$s", "নং %1$s"),
+"receipt_customer": ("Customer: %1$s", "কাস্টমার: %1$s"),
+"receipt_subtotal": ("Subtotal", "পণ্যের দাম"),
+"receipt_paid": ("Paid", "জমা"),
+"receipt_balance": ("Total due on %1$s", "মোট বাকি (%1$s)"),
+"receipt_thanks": ("Thank you. Please come again!", "ধন্যবাদ, আবার আসবেন!"),
 "opening_balance": ("Opening balance", "শুরুর ব্যালেন্স"),
 
 # Messages (shared to WhatsApp/SMS)

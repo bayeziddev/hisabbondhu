@@ -48,11 +48,11 @@ WHERE excluded.updated_at > products.updated_at`;
 const TX_INSERT = `
 INSERT INTO transactions (business_id, id, type, party_id, product_id, qty_milli, rate_paisa, unit_cost_paisa, discount_paisa,
                           total_paisa, paid_paisa, method, category, note, occurred_at, created_at, device_id, reversal_of,
-                          received_at, server_seq)
+                          memo_id, received_at, server_seq)
 SELECT ?1, j.value->>'id', j.value->>'type', j.value->>'party_id', j.value->>'product_id', j.value->>'qty_milli',
        j.value->>'rate_paisa', j.value->>'unit_cost_paisa', j.value->>'discount_paisa', j.value->>'total_paisa',
        j.value->>'paid_paisa', j.value->>'method', j.value->>'category', j.value->>'note', j.value->>'occurred_at',
-       j.value->>'created_at', j.value->>'device_id', j.value->>'reversal_of', ?3,
+       j.value->>'created_at', j.value->>'device_id', j.value->>'reversal_of', j.value->>'memo_id', ?3,
        (SELECT COALESCE(MAX(server_seq), 0) FROM transactions WHERE business_id = ?1) + j.key + 1
 FROM json_each(?2) AS j WHERE true
 ON CONFLICT (business_id, id) DO NOTHING`;
@@ -117,7 +117,7 @@ syncRoutes.post('/:id/sync/pull', async (c) => {
                 FROM products WHERE business_id = ? AND server_seq > ? ORDER BY server_seq LIMIT ?`)
       .bind(businessId, cursors.products, limit),
     db.prepare(`SELECT id, type, party_id, product_id, qty_milli, rate_paisa, unit_cost_paisa, discount_paisa, total_paisa,
-                paid_paisa, method, category, note, occurred_at, created_at, device_id, reversal_of, server_seq
+                paid_paisa, method, category, note, occurred_at, created_at, device_id, reversal_of, memo_id, server_seq
                 FROM transactions WHERE business_id = ? AND server_seq > ? ORDER BY server_seq LIMIT ?`)
       .bind(businessId, cursors.transactions, limit),
   ]);

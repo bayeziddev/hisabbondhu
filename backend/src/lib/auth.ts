@@ -2,6 +2,7 @@ import type { MiddlewareHandler } from 'hono';
 import type { AppEnv } from '../env';
 import { verifyJwt } from './crypto';
 import { fail } from './http';
+import { provesDelivery } from './sessions';
 
 /** Requires a valid access token and a live (not revoked) session. */
 export const requireAuth: MiddlewareHandler<AppEnv> = async (c, next) => {
@@ -11,10 +12,15 @@ export const requireAuth: MiddlewareHandler<AppEnv> = async (c, next) => {
   const payload = await verifyJwt(token, c.env.JWT_SECRET);
   if (!payload) fail(401, 'unauthorized');
   const session = await c.env.DB
-    .prepare('SELECT revoked_at, expires_at FROM sessions WHERE id = ? AND user_id = ?')
+    .prepare('SELECT revoked_at, expires_at, prev_refresh_hash, rotated_at FROM sessions WHERE id = ? AND user_id = ?')
     .bind(payload.sid, payload.sub)
-    .first<{ revoked_at: number | null; expires_at: number }>();
+    .first<{ revoked_at: number | null; expires_at: number; prev_refresh_hash: string | null; rotated_at: number | null }>();
   if (!session || session.revoked_at || session.expires_at < Date.now()) fail(401, 'session_expired');
+  if (provesDelivery(payload.iat, session)) {
+    // The phone has the new tokens, so its previous refresh token is no longer accepted.
+    await c.env.DB.prepare('UPDATE sessions SET prev_refresh_hash = NULL WHERE id = ? AND rotated_at = ?')
+      .bind(payload.sid, session.rotated_at).run();
+  }
   c.set('userId', payload.sub);
   c.set('sessionId', payload.sid);
   await next();

@@ -170,6 +170,7 @@
     <string name="no_transactions_period">Nothing recorded in this period.</string>
     <string name="delete_party_title">Delete this contact?</string>
     <string name="delete_party_message">Their past transactions stay in your reports. This cannot be undone.</string>
+    <string name="delete_party_balance_warning">Balance not settled — %1$s: %2$s. After deleting, it will no longer be counted in your totals.</string>
     <string name="open_party_ledger">Open ledger</string>
     <string name="add_product">New product</string>
     <string name="edit_product">Edit product</string>
@@ -233,6 +234,12 @@
     <string name="saved_offline_note">Saved on your phone. It will back up automatically when online.</string>
     <string name="send_message">Send message</string>
     <string name="add_another">Add another</string>
+    <string name="add_more_products">More products</string>
+    <string name="product_count">%1$s products</string>
+    <string name="remove_product">Remove %1$s</string>
+    <string name="discard_memo_title">Leave without saving?</string>
+    <string name="discard_memo_message">The products you added will be lost.</string>
+    <string name="discard_memo_confirm">Leave</string>
     <string name="due_amount">Due %1$s</string>
     <string name="payable_amount">Payable %1$s</string>
     <string name="error_amount_required">Enter an amount</string>
@@ -240,6 +247,7 @@
     <string name="error_party_required">Select a customer/supplier for credit or payment entries</string>
     <string name="error_product_required">Select a product</string>
     <string name="error_qty_required">Enter a quantity</string>
+    <string name="error_amount_too_large">This amount is too large. Please check it</string>
     <string name="error_already_reversed">This entry is already cancelled</string>
     <string name="transaction_details">Transaction details</string>
     <string name="paid_received">Paid / received</string>
@@ -248,6 +256,7 @@
     <string name="cancel_transaction">Cancel entry</string>
     <string name="cancel_transaction_title">Cancel this entry?</string>
     <string name="cancel_transaction_message">A reversal entry will be added so your balances, stock and cash are corrected. The original stays in history for safety.</string>
+    <string name="cancel_memo_message">All %1$s products sold or bought together in this entry will be cancelled.</string>
     <string name="transaction_cancelled">Entry cancelled</string>
     <string name="reversal_explainer">Financial entries are never deleted. Mistakes are fixed with a cancel (reversal) entry so your history is always trustworthy.</string>
     <string name="all_transactions">All transactions</string>
@@ -361,6 +370,14 @@
     <string name="pdf_col_got">Received</string>
     <string name="pdf_col_balance">Balance</string>
     <string name="pdf_footer">Generated with HisabBondhu — দোকানের হিসাব, সবসময় হাতের কাছে</string>
+    <string name="receipt_title">Cash memo</string>
+    <string name="receipt_pdf">Receipt (PDF)</string>
+    <string name="receipt_no">No. %1$s</string>
+    <string name="receipt_customer">Customer: %1$s</string>
+    <string name="receipt_subtotal">Subtotal</string>
+    <string name="receipt_paid">Paid</string>
+    <string name="receipt_balance">Total due on %1$s</string>
+    <string name="receipt_thanks">Thank you. Please come again!</string>
     <string name="opening_balance">Opening balance</string>
     <string name="msg_dear_customer">Customer</string>
     <string name="msg_sale">Dear %1$s, on %2$s you bought goods worth %3$s and paid %4$s.</string>

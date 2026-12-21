@@ -54,7 +54,7 @@ class TransactionsViewModel(c: AppContainer) : ViewModel() {
     val typeFilter = MutableStateFlow<TxType?>(null)
 
     val rows: StateFlow<List<TxRow>?> = combine(
-        period.flatMapLatest { p -> Dates.range(p).let { (f, t) -> c.ledger.range(f, t, 1000) } },
+        combine(period, Dates.today()) { p, day -> Dates.range(p, day) }.flatMapLatest { it.let { (f, t) -> c.ledger.range(f, t, 1000) } },
         typeFilter,
     ) { list, type -> if (type == null) list else list.filter { it.tx.type == type } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
