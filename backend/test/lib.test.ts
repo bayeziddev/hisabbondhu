@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { randomOtp, safeEqual, sha256Hex, signJwt, verifyJwt } from '../src/lib/crypto';
 import { maskPhone, normalizeBdPhone } from '../src/lib/phone';
 import { maskEmail, normalizeEmail } from '../src/lib/email';
-import { contactSchema, partySchema, txSchema } from '../src/lib/validate';
+import { businessSchema, contactSchema, partySchema, txSchema } from '../src/lib/validate';
 import { CODE_RE, REFERRAL, generateCode, minAgeMs, normalizeCode, redeemEnabled, shareUrl } from '../src/lib/referral';
 import { REFRESH_RETRY_MS, classifyRefresh, provesDelivery } from '../src/lib/sessions';
 import type { Env } from '../src/env';
@@ -90,6 +90,24 @@ describe('ledger validation', () => {
   it('rejects unknown types and SQL-ish ids', () => {
     expect(txSchema.safeParse({ ...base, type: 'DROP', total_paisa: 1, paid_paisa: 1 }).success).toBe(false);
     expect(txSchema.safeParse({ ...base, id: "x'; DROP TABLE users; --", type: 'SALE', total_paisa: 1, paid_paisa: 1 }).success).toBe(false);
+  });
+  it('keeps who a personal expense was for', () => {
+    const spent = { ...base, type: 'EXPENSE', total_paisa: 50000, paid_paisa: 50000, category: 'ছাদ বাগান', member: 'spouse' };
+    const r = txSchema.safeParse(spent);
+    expect(r.success && r.data.member).toBe('spouse');
+    expect(txSchema.safeParse({ ...spent, member: 'x'.repeat(41) }).success).toBe(false);
+    const old = txSchema.safeParse({ ...spent, member: undefined });
+    expect(old.success && old.data.member).toBeNull();
+  });
+  it('validates the book kind and config', () => {
+    const biz = { id: base.id, name: 'বাসা', updated_at: base.created_at };
+    const old = businessSchema.safeParse(biz);
+    expect(old.success && [old.data.kind, old.data.config]).toEqual([null, null]); // null = keep what is stored
+    expect(businessSchema.safeParse({ ...biz, kind: 'personal', config: '{"members":["রিনা"]}' }).success).toBe(true);
+    expect(businessSchema.safeParse({ ...biz, kind: 'bank' }).success).toBe(false);
+    for (const config of ['[]', 'null', '{', '"x"', JSON.stringify({ a: 'x'.repeat(8000) })]) {
+      expect(businessSchema.safeParse({ ...biz, config }).success).toBe(false);
+    }
   });
   it('validates parties', () => {
     expect(partySchema.safeParse({ ...base, type: 'CUSTOMER', name: 'করিম ভাই', updated_at: base.created_at }).success).toBe(true);

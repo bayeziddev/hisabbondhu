@@ -10,10 +10,11 @@ businessRoutes.use('*', requireAuth);
 
 type BizRow = {
   id: string; name: string; owner_name: string; phone: string; address: string;
-  business_type: string; opening_cash_paisa: number; updated_at: number;
+  business_type: string; opening_cash_paisa: number;
+  kind: string; config: string | null; updated_at: number;
 };
 
-export const BIZ_COLUMNS = 'id, name, owner_name, phone, address, business_type, opening_cash_paisa, updated_at';
+export const BIZ_COLUMNS = 'id, name, owner_name, phone, address, business_type, opening_cash_paisa, kind, config, updated_at';
 
 businessRoutes.get('/', async (c) => {
   const rows = await c.env.DB
@@ -46,9 +47,10 @@ businessRoutes.post('/link', async (c) => {
   const taken = await db.prepare('SELECT 1 FROM businesses WHERE id = ?').bind(input.id).first();
   const id = taken ? uuid() : input.id;
   await db.batch([
-    db.prepare(`INSERT INTO businesses (id, owner_user_id, name, owner_name, phone, address, business_type, opening_cash_paisa, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-      .bind(id, userId, input.name, input.owner_name, input.phone, input.address, input.business_type, input.opening_cash_paisa, t, input.updated_at || t),
+    db.prepare(`INSERT INTO businesses (id, owner_user_id, name, owner_name, phone, address, business_type, opening_cash_paisa, kind, config, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .bind(id, userId, input.name, input.owner_name, input.phone, input.address, input.business_type, input.opening_cash_paisa,
+        input.kind ?? 'shop', input.config, t, input.updated_at || t),
     db.prepare(`INSERT INTO business_members (business_id, user_id, role, created_at) VALUES (?, ?, 'owner', ?)`)
       .bind(id, userId, t),
   ]);
@@ -65,9 +67,9 @@ businessRoutes.put('/:id', async (c) => {
   // Last-write-wins on updated_at for the profile.
   await c.env.DB
     .prepare(`UPDATE businesses SET name = ?, owner_name = ?, phone = ?, address = ?, business_type = ?,
-              opening_cash_paisa = ?, updated_at = ? WHERE id = ? AND updated_at < ?`)
+              opening_cash_paisa = ?, kind = COALESCE(?, kind), config = COALESCE(?, config), updated_at = ? WHERE id = ? AND updated_at < ?`)
     .bind(input.name, input.owner_name, input.phone, input.address, input.business_type,
-      input.opening_cash_paisa, input.updated_at, businessId, input.updated_at)
+      input.opening_cash_paisa, input.kind, input.config, input.updated_at, businessId, input.updated_at)
     .run();
   const row = await c.env.DB.prepare(`SELECT ${BIZ_COLUMNS} FROM businesses WHERE id = ?`).bind(businessId).first<BizRow>();
   return c.json(row);

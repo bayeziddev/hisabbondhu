@@ -109,6 +109,23 @@ const pull3 = await call('POST', `/v1/businesses/${bizId}/sync/pull`, { cursors:
 check('memo: products sold together keep their memo_id', pull3.json.transactions.length === 2 && pull3.json.transactions.every((t) => t.memo_id === memoId), pull3.json);
 check('memo: single entries have none', pull.json.transactions[0]?.memo_id === null, pull.json.transactions[0]);
 
+// Personal book: kind, own lists and "who was it for" survive, also when an older app edits the profile.
+check('book kind: older app creates a shop', link.json.kind === 'shop' && link.json.config === null, link.json);
+const cfg = JSON.stringify({ expense: [{ name: 'ছাদ বাগান', icon: 'home' }] });
+const profile = { id: bizId, name: 'করিম স্টোর', opening_cash_paisa: 500 };
+const toPersonal = await call('PUT', `/v1/businesses/${bizId}`, { ...profile, kind: 'personal', config: cfg, updated_at: t0 + 100 }, token);
+check('book kind: changed to personal with own lists', toPersonal.status === 200 && toPersonal.json.kind === 'personal' && toPersonal.json.config === cfg, toPersonal);
+const oldEdit = await call('PUT', `/v1/businesses/${bizId}`, { ...profile, opening_cash_paisa: 700, updated_at: t0 + 200 }, token);
+check('book kind: edit from an older app keeps kind and lists', oldEdit.json.opening_cash_paisa === 700 && oldEdit.json.kind === 'personal' && oldEdit.json.config === cfg, oldEdit);
+const badKind = await call('PUT', `/v1/businesses/${bizId}`, { ...profile, kind: 'bank', updated_at: t0 + 300 }, token);
+check('book kind: unknown kind rejected', badKind.status === 422, badKind);
+const spent = { id: uuid(), type: 'EXPENSE', total_paisa: 5000, paid_paisa: 5000, category: 'ছাদ বাগান', member: 'spouse', occurred_at: t0, created_at: t0, device_id: 'dev-e2e-0001' };
+await call('POST', `/v1/businesses/${bizId}/sync/push`, { device_id: 'dev-e2e-0001', transactions: [spent] }, token);
+const pull4 = await call('POST', `/v1/businesses/${bizId}/sync/pull`, { cursors: pull3.json.cursors }, token);
+check('member: who an expense was for is synced', pull4.json.transactions[0]?.member === 'spouse' && pull4.json.transactions[0]?.category === 'ছাদ বাগান', pull4.json);
+check('member: empty for other entries', pull.json.transactions[0]?.member === null, pull.json.transactions[0]);
+check('book kind: sent to the phone on pull', pull4.json.business?.kind === 'personal' && pull4.json.business?.config === cfg, pull4.json.business);
+
 // Tenant isolation: a second user must not see business 1
 const email2 = `other${rnd()}@example.com`;
 const o2 = await call('POST', '/v1/auth/request-otp', { email: email2 });

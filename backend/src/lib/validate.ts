@@ -5,6 +5,18 @@ const ms = z.number().int().min(0).max(4102444800000); // up to year 2100
 const money = z.number().int().min(-1_000_000_000_000).max(1_000_000_000_000);
 const shortText = (max: number) => z.string().max(max).nullish().transform((v) => (v == null || v === '' ? null : v));
 
+export const BOOK_KINDS = ['shop', 'personal', 'mess'] as const;
+
+/** The app's own settings for a book (custom categories, members …). Stored as sent; must be a small JSON object. */
+const configJson = z.string().max(8000).refine((s) => {
+  try {
+    const v: unknown = JSON.parse(s);
+    return typeof v === 'object' && v !== null && !Array.isArray(v);
+  } catch {
+    return false;
+  }
+}, 'config must be a JSON object');
+
 export const businessSchema = z.object({
   id,
   name: z.string().max(120).default(''),
@@ -13,6 +25,9 @@ export const businessSchema = z.object({
   address: z.string().max(300).default(''),
   business_type: z.string().max(40).default('general_store'),
   opening_cash_paisa: money.default(0),
+  // Apps before 1.2 do not send these; null means "keep what is stored".
+  kind: z.enum(BOOK_KINDS).nullish().transform((v) => v ?? null),
+  config: configJson.nullish().transform((v) => v ?? null),
   updated_at: ms,
 });
 export type BusinessInput = z.infer<typeof businessSchema>;
@@ -69,6 +84,7 @@ export const txSchema = z.object({
   paid_paisa: money,
   method: z.enum(['CASH', 'BKASH', 'NAGAD', 'ROCKET', 'BANK', 'CARD', 'OTHER']).default('CASH'),
   category: shortText(40),
+  member: shortText(40),
   note: shortText(500),
   occurred_at: ms,
   created_at: ms,
