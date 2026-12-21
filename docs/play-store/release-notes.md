@@ -24,7 +24,7 @@ Data safety CSV in Play Console ([data-safety.md](data-safety.md)), then roll ou
 • PIN বা আঙুলের ছাপ দিয়ে অ্যাপ লক
 • দোকান: এক বিক্রিতে একাধিক পণ্য, কাস্টমারকে PDF রসিদ
 • দুর্বল ইন্টারনেটে নিজে থেকে লগআউট হওয়া ঠিক হয়েছে
-• ব্যাকআপ আরও নির্ভরযোগ্য
+• Excel ফাইল, আর ব্যাকআপ ফাইল থেকে হিসাব ফেরত
 </bn-BD>
 <en-US>
 Update 1.2.0
@@ -35,7 +35,7 @@ Update 1.2.0
 • Lock the app with a PIN or fingerprint
 • Shops: several products in one sale, PDF receipts
 • Fixed being signed out on weak internet
-• More reliable backup
+• Excel export, and restoring from a backup file
 </en-US>
 ```
 

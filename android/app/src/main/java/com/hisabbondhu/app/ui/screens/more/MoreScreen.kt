@@ -141,6 +141,8 @@ fun MoreScreen(nav: NavHostController) {
                         stringResource(R.string.online_backup_sync),
                         stringResource(R.string.logged_in_as, auth?.email.orEmpty()),
                     ) { nav.navigate(Routes.ACCOUNT) }
+                    RowDivider()
+                    RestoreBackupRow()
                 }
             }
             item {

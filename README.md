@@ -111,7 +111,7 @@ money lent or borrowed. Works with no internet and syncs automatically when onli
 | `data/local/` | Room: `AppDatabase` (v3 + migrations), `Entities` (parties, products, transactions), `LedgerDao` |
 | `data/prefs/SettingsStore.kt` | DataStore: language, business profile (incl. book kind and lists), auth tokens, sync cursors, reminders, app lock (hashed PIN), referral codes, last review request |
 | `data/remote/` | `HisabApi` (Retrofit endpoints), `Network` (OkHttp, auth, `apiErrorCode()`), `TokenAuthenticator` (token refresh; only a 401 from `/refresh` signs out), `dto/Dtos.kt` |
-| `data/repo/` | `AuthRepository`, `BookRepository` (own lists, budgets, monthly bills), `AppLock` (PIN check, waiting after wrong PINs, 30-second rule), `UsageStats` (counts of used features and the last crash, sent once a day unless switched off), `LedgerRepository`, `SyncEngine` (push/pull), `ReferralRepository`, `Mappers` |
+| `data/repo/` | `AuthRepository`, `BookRepository` (own lists, budgets, monthly bills), `BackupRepository` (JSON backup file: write, check, restore what is missing), `AppLock` (PIN check, waiting after wrong PINs, 30-second rule), `UsageStats` (counts of used features and the last crash, sent once a day unless switched off), `LedgerRepository`, `SyncEngine` (push/pull), `ReferralRepository`, `Mappers` |
 | `sync/` | `SyncWorker` (WorkManager sync), `SyncScheduler`, `ReminderWorker` (daily due reminders), `ConnectivityObserver` |
 | `ui/nav/AppNav.kt` | Navigation graph + `Routes`; `LockedAppRoot` shows the lock screen in place of the app |
 | `ui/screens/…` | Screens (see [routes](#screens-and-routes)) |
@@ -119,9 +119,9 @@ money lent or borrowed. Works with no internet and syncs automatically when onli
 | `ui/BookUi.kt` | `LocalBook` and the words, category names and icons for the current book kind |
 | `ui/Labels.kt` | `num()`, `date()`, `money()` helpers (Bangla digits) |
 | `ui/theme/` | Colours, typography, theme |
-| `util/` | `Share` (WhatsApp/SMS/email/Play links, **`PLAY_PACKAGE`**), `PdfStatement`, `PdfReceipt` (sale receipt), `PdfMonthReport` (personal month report), `Review` (Play In-App Review + when to ask), `Exporter` (CSV/JSON), `Messages` (reminder texts), `InstallReferrer`, `ReferralCode`, `Biometric` (fingerprint/face prompt) |
+| `util/` | `Share` (WhatsApp/SMS/email/Play links, **`PLAY_PACKAGE`**), `PdfStatement`, `PdfReceipt` (sale receipt), `PdfMonthReport` (personal month report), `Review` (Play In-App Review + when to ask), `Exporter` (Excel, CSV, backup JSON), `Xlsx` (small .xlsx writer), `Messages` (reminder texts), `InstallReferrer`, `ReferralCode`, `Biometric` (fingerprint/face prompt) |
 
-Other Android folders: `app/src/test/` (JVM tests: rules, token refresh, and with Robolectric the real Room database + upgrades from version 1, sale screen, receipt, personal book screens and month PDF, budget and bills, bill reminder, app lock), `app/schemas/` (exported Room schemas — commit every new version), `app/src/androidTest/` (`ScreenshotTour`, `GuideTour` UI tours + `DemoData`),
+Other Android folders: `app/src/test/` (JVM tests: rules, token refresh, and with Robolectric the real Room database + upgrades from version 1, sale screen, receipt, personal book screens and month PDF, budget and bills, bill reminder, backup file and restore, Excel file, app lock), `app/schemas/` (exported Room schemas — commit every new version), `app/src/androidTest/` (`ScreenshotTour`, `GuideTour` UI tours + `DemoData`),
 `tools/` (`strings_source.py` + `gen_strings.py`, `screenshot-tour.sh`, `guide-tour.sh`), `gradle/libs.versions.toml` (dependency versions).
 
 ---
@@ -259,7 +259,7 @@ Apply locally: `cd backend && npx wrangler d1 migrations apply hisabbondhu --loc
 | `products` · `product/{id}` · `productEdit?id` | `products/ProductsScreen` · `ProductDetailScreen` · `ProductEditScreen` |
 | `txNew/{type}?partyId&productId&billId` · `tx/{id}` · `transactions` | `tx/TxEntryScreen` (+ `TxEntryViewModel`; several products, receipt after saving) · `TxDetailScreen` (whole memo, receipt PDF) · `TransactionsScreen` |
 | `reports` | `reports/ReportsScreen`; personal book: `reports/PersonalReportScreen` (month, categories, members, PDF) |
-| `more` | `more/MoreScreen` |
+| `more` | `more/MoreScreen` (+ `RestoreBackup`: pick a backup file and add what is missing) |
 | `lists` | `lists/ListsScreen` — own categories, income sources, family members (+ `CategoryComponents`) |
 | `business` · `profile` · `account` | `BusinessSetupScreen` (edit) · `ProfileScreen` (edit) · `more/AccountScreen` |
 | `budget` | `plan/BudgetScreen` — monthly budget, all spending and by category (personal books) |

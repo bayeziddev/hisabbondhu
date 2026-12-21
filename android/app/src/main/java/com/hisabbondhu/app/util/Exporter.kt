@@ -2,35 +2,23 @@ package com.hisabbondhu.app.util
 
 import android.content.Context
 import com.hisabbondhu.app.AppContainer
+import com.hisabbondhu.app.R
 import com.hisabbondhu.app.core.Dates
-import com.hisabbondhu.app.data.remote.AppJson
-import com.hisabbondhu.app.data.remote.dto.BusinessDto
-import com.hisabbondhu.app.data.remote.dto.PartyDto
-import com.hisabbondhu.app.data.remote.dto.ProductDto
-import com.hisabbondhu.app.data.remote.dto.TxDto
-import com.hisabbondhu.app.data.repo.toDto
+import com.hisabbondhu.app.domain.BookKind
 import com.hisabbondhu.app.ui.categoryText
+import com.hisabbondhu.app.ui.labelRes
 import com.hisabbondhu.app.ui.memberText
+import com.hisabbondhu.app.ui.unitRes
+import com.hisabbondhu.app.ui.words
 import java.io.File
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
 
-@Serializable
-data class BackupFile(
-    val format: String = "hisabbondhu-backup",
-    val version: Int = 1,
-    @SerialName("exported_at") val exportedAt: Long,
-    val business: BusinessDto?,
-    val parties: List<PartyDto>,
-    val products: List<ProductDto>,
-    val transactions: List<TxDto>,
-)
-
-/** Data portability: users can always take their data out (CSV for Excel, JSON full backup). */
+/** Data portability: users can always take their data out (Excel or CSV, JSON full backup that can be restored). */
 object Exporter {
+    const val XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     private val stamp = DateTimeFormatter.ofPattern("yyyyMMdd-HHmm")
     private val isoLocal = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
 
@@ -73,17 +61,67 @@ object Exporter {
             file
         }
 
-    suspend fun fullBackupJson(context: Context, container: AppContainer): File = withContext(Dispatchers.IO) {
-        val dao = container.db.dao()
-        val backup = BackupFile(
-            exportedAt = Dates.now(),
-            business = container.settings.currentBusiness()?.toDto(),
-            parties = dao.allParties().map { it.toDto() },
-            products = dao.allProducts().map { it.toDto() },
-            transactions = dao.allTx().map { it.toDto() },
+    /** Entries of the period, and today's balances and stock. A personal book has no products. */
+    suspend fun xlsx(context: Context, container: AppContainer, from: Long, to: Long): File = withContext(Dispatchers.IO) {
+        val kind = BookKind.of(container.settings.currentBusiness()?.kind)
+        val shop = kind != BookKind.PERSONAL
+        val text = { id: Int -> context.getString(id) }
+        val unit = { key: String? -> key?.let { text(unitRes(it)) } }
+        val entries = Sheet(
+            text(R.string.all_transactions),
+            listOfNotNull(
+                R.string.xlsx_date, R.string.xlsx_type, if (shop) R.string.party else R.string.xlsx_person,
+                R.string.product.takeIf { shop }, R.string.quantity.takeIf { shop }, R.string.unit.takeIf { shop },
+                R.string.rate.takeIf { shop }, R.string.discount.takeIf { shop },
+                R.string.total, R.string.xlsx_paid, R.string.due, R.string.payment_method, R.string.category,
+                R.string.member_for.takeIf { !shop }, R.string.note, R.string.cancelled,
+            ).map(text),
+            container.db.dao().rowsInRange(from, to).map { r ->
+                val t = r.tx
+                val product = if (!shop) emptyList() else listOf(
+                    cell(r.productName),
+                    t.qtyMilli.takeIf { it != 0L }?.let { Cell.Qty(it) },
+                    cell(unit(r.productUnit)),
+                    t.ratePaisa.takeIf { it != 0L }?.let { Cell.Money(it) },
+                    t.discountPaisa.takeIf { it != 0L }?.let { Cell.Money(it) },
+                )
+                listOf(Cell.Date(t.occurredAt), cell(text(t.type.labelRes(kind))), cell(r.partyName)) + product +
+                    listOf(
+                        Cell.Money(t.totalPaisa), Cell.Money(t.paidPaisa), Cell.Money(t.totalPaisa - t.paidPaisa),
+                        cell(text(t.method.labelRes())), cell(t.category?.let { categoryText(context, it) }),
+                    ) +
+                    (if (shop) emptyList() else listOf(cell(t.member?.let { memberText(context, it) }))) +
+                    listOf(cell(t.note), cell(if (t.reversalOf != null || r.isReversed) text(R.string.cancelled) else null))
+            },
         )
+        val parties = Sheet(
+            text(if (shop) R.string.party else R.string.xlsx_person),
+            listOf(R.string.name, R.string.xlsx_type, R.string.xlsx_phone, R.string.address, R.string.you_will_get, R.string.you_will_give, R.string.note).map(text),
+            container.ledger.allParties().first().map { p ->
+                listOf(
+                    cell(p.party.name), cell(text(p.party.type.words(kind).one)), cell(p.party.phone), cell(p.party.address),
+                    Cell.Money(maxOf(p.receivablePaisa, 0)), Cell.Money(maxOf(-p.receivablePaisa, 0)), cell(p.party.note),
+                )
+            },
+        )
+        val products = if (!shop) null else Sheet(
+            text(R.string.nav_products),
+            listOf(R.string.name, R.string.category, R.string.current_stock, R.string.unit, R.string.purchase_price, R.string.sale_price).map(text),
+            container.ledger.products().first().map { p ->
+                listOf(
+                    cell(p.product.name), cell(p.product.category), Cell.Qty(p.stockMilli), cell(unit(p.product.unit)),
+                    Cell.Money(p.product.purchasePricePaisa), Cell.Money(p.product.salePricePaisa),
+                )
+            },
+        )
+        val file = File(Share.exportDir(context), "hisabbondhu-${fileStamp()}.xlsx")
+        Xlsx.write(file.outputStream().buffered(), listOfNotNull(entries, parties, products))
+        file
+    }
+
+    suspend fun fullBackupJson(context: Context, container: AppContainer): File = withContext(Dispatchers.IO) {
         val file = File(Share.exportDir(context), "hisabbondhu-backup-${fileStamp()}.json")
-        file.writeText(AppJson.encodeToString(BackupFile.serializer(), backup), Charsets.UTF_8)
+        file.writeText(container.backup.encode(container.backup.create()), Charsets.UTF_8)
         file
     }
 

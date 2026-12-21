@@ -35,6 +35,8 @@ import com.hisabbondhu.app.domain.TxType
 import com.hisabbondhu.app.sync.ReminderWorker
 import com.hisabbondhu.app.ui.nav.AppRoot
 import com.hisabbondhu.app.ui.nav.StartState
+import com.hisabbondhu.app.ui.screens.more.RestoreDialog
+import com.hisabbondhu.app.ui.screens.more.RestoreViewModel
 import com.hisabbondhu.app.ui.screens.plan.BudgetDialog
 import com.hisabbondhu.app.ui.theme.HisabTheme
 import java.io.File
@@ -149,6 +151,25 @@ class PlanScreensTest {
         compose.onNodeWithText("বাদ দিন").performClick()
         compose.waitUntil(5_000) { config().bills.single().next == month.plusMonths(1).toString() }
         assertTrue(runBlocking { c.db.dao().allTx() }.isEmpty())
+    }
+
+    @Test fun restoringABackupShowsWhatItWouldAdd() {
+        val json = runBlocking {
+            book("personal")
+            c.ledger.addTransaction(TxDraft(TxType.EXPENSE, totalPaisa = 900, paidPaisa = 900))
+            c.backup.encode(c.backup.create()).replace("\"id\":\"b1\"", "\"id\":\"b2\"").replace(Regex("(?<=\"transactions\":\\[\\{\"id\":\")."), "x")
+        }
+        val vm = RestoreViewModel(c)
+        show { RestoreDialog(vm.state, onRestore = { vm.restore(it) }, onClose = vm::close) }
+        vm.open { json.byteInputStream() }
+        waitFor("যোগ হবে: ১টি হিসাব")
+        compose.onNodeWithText("অন্য একটি খাতার", substring = true).assertExists()
+        shot("restore")
+        compose.onNodeWithTag("restore_confirm").performClick()
+        waitFor("১টি হিসাব যোগ হয়েছে")
+        compose.onNodeWithText("ঠিক আছে").performClick()
+        vm.open { "photo".byteInputStream() }
+        waitFor("ব্যাকআপ ফাইল নয়")
     }
 
     // On a big Robolectric screen Compose never gets idle with a text field in any dialog, so this one is small.

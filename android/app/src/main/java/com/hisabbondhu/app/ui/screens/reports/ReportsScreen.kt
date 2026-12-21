@@ -1,6 +1,5 @@
 package com.hisabbondhu.app.ui.screens.reports
 
-import android.widget.Toast
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,10 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Backup
-import androidx.compose.material.icons.rounded.ListAlt
-import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -46,17 +41,12 @@ import com.hisabbondhu.app.ui.appViewModel
 import com.hisabbondhu.app.ui.categoryLabel
 import com.hisabbondhu.app.ui.components.AppTopBar
 import com.hisabbondhu.app.ui.components.LabelValue
-import com.hisabbondhu.app.ui.components.NavRow
-import com.hisabbondhu.app.ui.components.RowDivider
 import com.hisabbondhu.app.ui.components.SectionCard
 import com.hisabbondhu.app.ui.components.StatTile
 import com.hisabbondhu.app.ui.labelRes
 import com.hisabbondhu.app.ui.money
-import com.hisabbondhu.app.ui.nav.Routes
 import com.hisabbondhu.app.ui.num
 import com.hisabbondhu.app.ui.theme.LocalMoneyColors
-import com.hisabbondhu.app.util.Exporter
-import com.hisabbondhu.app.util.Share
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -64,7 +54,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 
 fun periodLabel(p: ReportPeriod): Int = when (p) {
     ReportPeriod.TODAY -> R.string.period_today
@@ -180,25 +169,7 @@ fun ReportsScreen(nav: NavHostController) {
                 }
             }
             item {
-                SectionCard(title = stringResource(R.string.export_data), contentPadding = PaddingValues(vertical = 8.dp)) {
-                    NavRow(Icons.Rounded.ListAlt, stringResource(R.string.all_transactions)) { nav.navigate(Routes.TRANSACTIONS) }
-                    RowDivider()
-                    NavRow(Icons.Rounded.TableChart, stringResource(R.string.export_csv), stringResource(R.string.export_csv_desc)) {
-                        scope.launch {
-                            val (from, to) = Dates.range(ui.period)
-                            val file = Exporter.transactionsCsv(context, container, from, to)
-                            Share.file(context, file, "text/csv", context.getString(R.string.export_csv))
-                        }
-                    }
-                    RowDivider()
-                    NavRow(Icons.Rounded.Backup, stringResource(R.string.export_backup), stringResource(R.string.export_backup_desc)) {
-                        scope.launch {
-                            val file = Exporter.fullBackupJson(context, container)
-                            Share.file(context, file, "application/json", context.getString(R.string.export_backup))
-                            Toast.makeText(context, R.string.backup_ready, Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                }
+                ExportCard(nav, stringResource(R.string.export_csv_desc), { Dates.range(ui.period) })
             }
             item {
                 Text(

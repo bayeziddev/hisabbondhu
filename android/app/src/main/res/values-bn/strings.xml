@@ -632,4 +632,24 @@
     <string name="bill_delete_message">আর মনে করিয়ে দেওয়া হবে না। আগে লেখা খরচ যেমন আছে তেমনই থাকবে।</string>
     <string name="notif_bill_title">বিল দেওয়ার সময়: %1$s</string>
     <string name="notif_bills_title">%1$sটি বিল দেওয়ার সময় হয়েছে</string>
+    <string name="export_xlsx">Excel ফাইল (.xlsx)</string>
+    <string name="xlsx_date">তারিখ</string>
+    <string name="xlsx_type">ধরন</string>
+    <string name="xlsx_person">মানুষ / দোকান</string>
+    <string name="xlsx_paid">পরিশোধ</string>
+    <string name="xlsx_phone">ফোন</string>
+    <string name="restore_title">ব্যাকআপ ফাইল থেকে ফেরত আনুন</string>
+    <string name="restore_desc">এই অ্যাপের JSON ব্যাকআপ ফাইল বাছাই করুন</string>
+    <string name="restore_confirm">ফেরত আনুন</string>
+    <string name="restore_will_add">যোগ হবে: %1$sটি হিসাব, %2$sটি নাম, %3$sটি পণ্য</string>
+    <string name="restore_only_adds">যা নেই শুধু তাই যোগ হবে। এখনকার কোনো হিসাব মুছবে না।</string>
+    <string name="restore_other_book">এই ফাইল অন্য একটি খাতার। এর হিসাব এই খাতার সাথে মিশে যাবে।</string>
+    <string name="restore_skipped">%1$sটি নষ্ট লাইন বাদ যাবে</string>
+    <string name="restore_nothing_new">এই ফাইলের সবকিছু আগে থেকেই আছে।</string>
+    <string name="restore_done">হয়ে গেছে। %1$sটি হিসাব যোগ হয়েছে।</string>
+    <string name="restore_not_backup">এটি হিসাববন্ধুর ব্যাকআপ ফাইল নয়। যে ফাইলের নাম “hisabbondhu-backup” দিয়ে শুরু, সেটি বাছাই করুন।</string>
+    <string name="restore_newer_app">ফাইলটি অ্যাপের নতুন ভার্সনে তৈরি। অ্যাপ আপডেট করে আবার চেষ্টা করুন।</string>
+    <string name="restore_too_big">ফাইলটি অনেক বড়, এটি ব্যাকআপ ফাইল নয়।</string>
+    <string name="restore_other_kind">এই ব্যাকআপ অন্য ধরনের খাতার (দোকান বা ব্যক্তিগত), তাই এখানে যোগ করা যাবে না।</string>
+    <string name="restore_cannot_open">ফাইলটি খোলা যায়নি। আবার বাছাই করুন।</string>
 </resources>

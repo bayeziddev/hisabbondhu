@@ -1,6 +1,5 @@
 package com.hisabbondhu.app.ui.screens.reports
 
-import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -14,12 +13,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.ListAlt
 import androidx.compose.material.icons.rounded.PictureAsPdf
-import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -61,11 +58,9 @@ import com.hisabbondhu.app.ui.components.SectionCard
 import com.hisabbondhu.app.ui.components.StatTile
 import com.hisabbondhu.app.ui.memberLabel
 import com.hisabbondhu.app.ui.money
-import com.hisabbondhu.app.ui.nav.Routes
 import com.hisabbondhu.app.ui.num
 import com.hisabbondhu.app.ui.screens.plan.BudgetBar
 import com.hisabbondhu.app.ui.theme.LocalMoneyColors
-import com.hisabbondhu.app.util.Exporter
 import com.hisabbondhu.app.util.PdfMonthReport
 import com.hisabbondhu.app.util.Share
 import java.time.YearMonth
@@ -222,9 +217,7 @@ fun PersonalReportScreen(nav: NavHostController) {
                 }
             }
             item {
-                SectionCard(title = stringResource(R.string.export_data), contentPadding = PaddingValues(vertical = 8.dp)) {
-                    NavRow(Icons.Rounded.ListAlt, stringResource(R.string.all_transactions)) { nav.navigate(Routes.TRANSACTIONS) }
-                    RowDivider()
+                ExportCard(nav, stringResource(R.string.month_csv_desc), { Dates.range(ui.month) }) {
                     NavRow(Icons.Rounded.PictureAsPdf, stringResource(R.string.month_pdf), stringResource(R.string.month_pdf_desc)) {
                         scope.launch {
                             val file = PdfMonthReport.create(context, ui, container.settings.currentBusiness()?.name.orEmpty())
@@ -232,21 +225,6 @@ fun PersonalReportScreen(nav: NavHostController) {
                         }
                     }
                     RowDivider()
-                    NavRow(Icons.Rounded.TableChart, stringResource(R.string.export_csv), stringResource(R.string.month_csv_desc)) {
-                        scope.launch {
-                            val (from, to) = Dates.range(ui.month)
-                            val file = Exporter.transactionsCsv(context, container, from, to)
-                            Share.file(context, file, "text/csv", context.getString(R.string.export_csv))
-                        }
-                    }
-                    RowDivider()
-                    NavRow(Icons.Rounded.Backup, stringResource(R.string.export_backup), stringResource(R.string.export_backup_desc)) {
-                        scope.launch {
-                            val file = Exporter.fullBackupJson(context, container)
-                            Share.file(context, file, "application/json", context.getString(R.string.export_backup))
-                            Toast.makeText(context, R.string.backup_ready, Toast.LENGTH_SHORT).show()
-                        }
-                    }
                 }
             }
             item {

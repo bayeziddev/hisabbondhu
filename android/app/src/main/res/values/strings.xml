@@ -632,4 +632,24 @@
     <string name="bill_delete_message">Reminders stop. Expenses already written stay as they are.</string>
     <string name="notif_bill_title">Bill to pay: %1$s</string>
     <string name="notif_bills_title">%1$s bills to pay</string>
+    <string name="export_xlsx">Excel file (.xlsx)</string>
+    <string name="xlsx_date">Date</string>
+    <string name="xlsx_type">Type</string>
+    <string name="xlsx_person">Person / shop</string>
+    <string name="xlsx_paid">Paid</string>
+    <string name="xlsx_phone">Phone</string>
+    <string name="restore_title">Restore from backup file</string>
+    <string name="restore_desc">Pick a JSON file saved by this app</string>
+    <string name="restore_confirm">Restore</string>
+    <string name="restore_will_add">Will add: %1$s entries, %2$s names, %3$s products</string>
+    <string name="restore_only_adds">Only what is missing is added. Nothing you have now is removed.</string>
+    <string name="restore_other_book">This file is from another ledger. Its entries will be mixed with the ones here.</string>
+    <string name="restore_skipped">%1$s damaged rows will be left out</string>
+    <string name="restore_nothing_new">Everything in this file is already here.</string>
+    <string name="restore_done">Done. %1$s entries were added.</string>
+    <string name="restore_not_backup">This is not a HisabBondhu backup file. Pick the file whose name starts with “hisabbondhu-backup”.</string>
+    <string name="restore_newer_app">This file was made by a newer version of the app. Update the app and try again.</string>
+    <string name="restore_too_big">This file is too big to be a backup.</string>
+    <string name="restore_other_kind">This backup is of another kind of ledger (shop or personal), so it cannot be added here.</string>
+    <string name="restore_cannot_open">The file could not be opened. Pick it again.</string>
 </resources>
