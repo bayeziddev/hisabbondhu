@@ -10,7 +10,11 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
     override suspend fun doWork(): Result {
         val container = (applicationContext as HisabApp).container
         return when (val outcome = container.syncEngine.syncOnce()) {
-            SyncOutcome.Success, SyncOutcome.NotLoggedIn -> Result.success()
+            SyncOutcome.Success -> {
+                runCatching { container.usage.sendIfDue() }
+                Result.success()
+            }
+            SyncOutcome.NotLoggedIn -> Result.success()
             is SyncOutcome.Failure ->
                 if (outcome.retryable && runAttemptCount < 10) Result.retry() else Result.failure()
         }

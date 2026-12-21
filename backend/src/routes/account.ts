@@ -8,7 +8,8 @@ import { consumeOtp, createOtp, devCodeAllowed } from '../lib/otp';
 import { normalizeBdPhone } from '../lib/phone';
 import { sendOtpSms } from '../lib/sms';
 import { getUser, publicUser } from '../lib/users';
-import { deleteBusinessFiles } from '../jobs';
+import { forgetMember } from '../lib/mess';
+import { deleteBusinesses, type Ctx } from '../lib/delete-business';
 
 export const accountRoutes = new Hono<AppEnv>();
 accountRoutes.use('*', requireAuth);
@@ -41,15 +42,20 @@ accountRoutes.get('/export', async (c) => {
   const owned = await db.prepare('SELECT * FROM businesses WHERE owner_user_id = ?').bind(userId).all();
   const out: Record<string, unknown>[] = [];
   for (const b of owned.results as { id: string }[]) {
-    const [parties, products, txs] = await db.batch([
+    const [parties, products, txs, meals] = await db.batch([
       db.prepare('SELECT * FROM parties WHERE business_id = ? ORDER BY server_seq').bind(b.id),
       db.prepare('SELECT * FROM products WHERE business_id = ? ORDER BY server_seq').bind(b.id),
       db.prepare('SELECT * FROM transactions WHERE business_id = ? ORDER BY occurred_at').bind(b.id),
+      db.prepare('SELECT * FROM meals WHERE business_id = ? ORDER BY day').bind(b.id),
     ]);
-    out.push({ business: b, parties: parties.results, products: products.results, transactions: txs.results });
+    out.push({ business: b, parties: parties.results, products: products.results, transactions: txs.results, meals: meals.results });
   }
+  // Messes this account is a member of: its own row, not the whole book of the others.
+  const joined = await db.prepare(`SELECT b.name AS mess, m.role, m.created_at, p.name, p.phone, p.extra FROM business_members m
+      JOIN businesses b ON b.id = m.business_id LEFT JOIN parties p ON p.business_id = m.business_id AND p.id = m.party_id
+      WHERE m.user_id = ? AND m.role != 'owner'`).bind(userId).all();
   c.header('content-disposition', 'attachment; filename="hisabbondhu-export.json"');
-  return c.json({ format: 'hisabbondhu-export', version: 1, exported_at: now(), user, referral, data: out });
+  return c.json({ format: 'hisabbondhu-export', version: 1, exported_at: now(), user, referral, data: out, member_of: joined.results });
 });
 
 /** Complete / update the profile. Name and Bangladeshi mobile number are required for every account. */
@@ -118,7 +124,7 @@ accountRoutes.delete('/', async (c) => {
 });
 
 export async function deleteUserEverything(
-  env: Env, userId: string, source: string, ip: string, ctx?: { waitUntil(p: Promise<unknown>): void },
+  env: Env, userId: string, source: string, ip: string, ctx?: Ctx,
 ): Promise<number> {
   const db = env.DB;
   const user = await db.prepare('SELECT email, phone FROM users WHERE id = ?').bind(userId).first<{ email: string; phone: string | null }>();
@@ -127,18 +133,9 @@ export async function deleteUserEverything(
   const ids = owned.results.map((b) => b.id);
   const t = now();
 
-  const stmts: D1PreparedStatement[] = [];
-  for (const id of ids) {
-    stmts.push(
-      db.prepare('DELETE FROM transactions WHERE business_id = ?').bind(id),
-      db.prepare('DELETE FROM products WHERE business_id = ?').bind(id),
-      db.prepare('DELETE FROM parties WHERE business_id = ?').bind(id),
-      db.prepare('DELETE FROM business_members WHERE business_id = ?').bind(id),
-      db.prepare('DELETE FROM audit_logs WHERE business_id = ?').bind(id),
-      db.prepare('DELETE FROM businesses WHERE id = ?').bind(id),
-    );
-  }
-  stmts.push(
+  await deleteBusinesses(env, ids, [
+    forgetMember(db, userId),
+    db.prepare('DELETE FROM mess_requests WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM business_members WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM otp_codes WHERE target = ? OR target = ?').bind(user.email, user.phone ?? ''),
@@ -149,15 +146,7 @@ export async function deleteUserEverything(
     db.prepare('DELETE FROM users WHERE id = ?').bind(userId),
     db.prepare('INSERT INTO deletion_log (id, email_hash, source, businesses, requested_at, completed_at) VALUES (?, ?, ?, ?, ?, ?)')
       .bind(uuid(), await sha256Hex(`${env.OTP_PEPPER}:deleted:${user.email}`), source, ids.length, t, t),
-  );
-  await db.batch(stmts);
-
-  // Backup files in R2 are removed in the background (queue if available, otherwise inline).
-  for (const id of ids) {
-    if (env.JOBS) await env.JOBS.send({ type: 'delete_business_files', businessId: id });
-    else if (ctx) ctx.waitUntil(deleteBusinessFiles(env, id));
-    else await deleteBusinessFiles(env, id);
-  }
+  ], ctx);
   console.log(`account deleted via ${source} (${ids.length} businesses) ip=${ip.slice(0, 7)}…`);
   return ids.length;
 }

@@ -47,6 +47,7 @@ import com.hisabbondhu.app.domain.PartyType
 import com.hisabbondhu.app.ui.components.SearchField
 import com.hisabbondhu.app.ui.screens.parties.PartyRow
 import com.hisabbondhu.app.ui.screens.products.ProductRow
+import com.hisabbondhu.app.ui.words
 
 @Composable
 private fun PickerFrame(title: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
@@ -80,10 +81,10 @@ fun PartyPickerDialog(
     val list = parties.filter { it.party.type == type }
         .filter { needle.isEmpty() || it.party.name.lowercase().contains(needle) || (it.party.phone ?: "").contains(needle) }
 
-    PickerFrame(stringResource(if (type == PartyType.CUSTOMER) R.string.select_customer else R.string.select_supplier), onDismiss) {
+    PickerFrame(stringResource(type.words().select), onDismiss) {
         Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(type == PartyType.CUSTOMER, { type = PartyType.CUSTOMER }, { Text(stringResource(R.string.customers)) })
-            FilterChip(type == PartyType.SUPPLIER, { type = PartyType.SUPPLIER }, { Text(stringResource(R.string.suppliers)) })
+            FilterChip(type == PartyType.CUSTOMER, { type = PartyType.CUSTOMER }, { Text(stringResource(PartyType.CUSTOMER.words().many)) })
+            FilterChip(type == PartyType.SUPPLIER, { type = PartyType.SUPPLIER }, { Text(stringResource(PartyType.SUPPLIER.words().many)) })
         }
         SearchField(query, { query = it }, stringResource(R.string.search_name_phone), Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         if (adding) {
@@ -110,7 +111,7 @@ fun PartyPickerDialog(
             TextButton(onClick = { adding = true; newName = query }, modifier = Modifier.padding(horizontal = 8.dp)) {
                 Icon(Icons.Rounded.Add, null)
                 Spacer(Modifier.width(6.dp))
-                Text(stringResource(if (type == PartyType.CUSTOMER) R.string.add_customer else R.string.add_supplier))
+                Text(stringResource(type.words().add))
             }
         }
         LazyColumn(Modifier.fillMaxWidth()) {

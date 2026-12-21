@@ -84,8 +84,8 @@ fun DeleteDataScreen(nav: NavHostController) {
             )
             OutlinedButton(onClick = {
                 scope.launch {
-                    val file = Exporter.fullBackupJson(context, container)
-                    Share.file(context, file, "application/json", context.getString(R.string.export_backup))
+                    val files = Exporter.allBackups(context, container)
+                    Share.files(context, files, "application/json", context.getString(R.string.export_backup))
                 }
             }, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Rounded.Backup, null)

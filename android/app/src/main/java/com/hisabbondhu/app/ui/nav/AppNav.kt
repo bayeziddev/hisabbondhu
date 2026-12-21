@@ -16,11 +16,23 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -31,29 +43,45 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.hisabbondhu.app.AppContainer
 import com.hisabbondhu.app.R
+import com.hisabbondhu.app.data.prefs.LockSettings
 import com.hisabbondhu.app.domain.PartyType
 import com.hisabbondhu.app.domain.TxType
+import com.hisabbondhu.app.ui.Book
+import com.hisabbondhu.app.ui.LocalBengali
+import com.hisabbondhu.app.ui.LocalBook
+import com.hisabbondhu.app.ui.appContainer
 import com.hisabbondhu.app.ui.screens.home.HomeScreen
+import com.hisabbondhu.app.ui.screens.home.PersonalHomeScreen
+import com.hisabbondhu.app.ui.screens.lists.ListsScreen
+import com.hisabbondhu.app.ui.screens.lock.AppLockScreen
+import com.hisabbondhu.app.ui.screens.lock.LockScreen
 import com.hisabbondhu.app.ui.screens.more.AccountScreen
 import com.hisabbondhu.app.ui.screens.more.ContactScreen
 import com.hisabbondhu.app.ui.screens.more.DeleteDataScreen
-import com.hisabbondhu.app.ui.screens.more.ReferralScreen
 import com.hisabbondhu.app.ui.screens.more.LegalScreen
 import com.hisabbondhu.app.ui.screens.more.MoreScreen
+import com.hisabbondhu.app.ui.screens.more.ReferralScreen
 import com.hisabbondhu.app.ui.screens.onboarding.AuthScreen
 import com.hisabbondhu.app.ui.screens.onboarding.BusinessSetupScreen
-import com.hisabbondhu.app.ui.screens.onboarding.ProfileScreen
 import com.hisabbondhu.app.ui.screens.onboarding.LanguageScreen
+import com.hisabbondhu.app.ui.screens.onboarding.ProfileScreen
 import com.hisabbondhu.app.ui.screens.parties.PartiesScreen
 import com.hisabbondhu.app.ui.screens.parties.PartyDetailScreen
 import com.hisabbondhu.app.ui.screens.parties.PartyEditScreen
+import com.hisabbondhu.app.ui.screens.plan.BillEditScreen
+import com.hisabbondhu.app.ui.screens.plan.BillsScreen
+import com.hisabbondhu.app.ui.screens.plan.BudgetScreen
 import com.hisabbondhu.app.ui.screens.products.ProductDetailScreen
 import com.hisabbondhu.app.ui.screens.products.ProductEditScreen
 import com.hisabbondhu.app.ui.screens.products.ProductsScreen
+import com.hisabbondhu.app.ui.screens.reports.PersonalReportScreen
 import com.hisabbondhu.app.ui.screens.reports.ReportsScreen
 import com.hisabbondhu.app.ui.screens.tx.TransactionsScreen
 import com.hisabbondhu.app.ui.screens.tx.TxDetailScreen
 import com.hisabbondhu.app.ui.screens.tx.TxEntryScreen
+import com.hisabbondhu.app.ui.toBook
+import com.hisabbondhu.app.widget.QuickEntryWidget
+import kotlinx.coroutines.flow.filterNotNull
 
 enum class StartState { Language, Auth, Profile, Setup, Main }
 
@@ -77,9 +105,9 @@ object Routes {
     const val PRODUCT_EDIT = "productEdit?id={id}"
     fun productEdit(id: String? = null) = "productEdit" + (id?.let { "?id=$it" } ?: "")
 
-    const val TX_NEW = "txNew/{type}?partyId={partyId}&productId={productId}"
-    fun txNew(type: TxType, partyId: String? = null, productId: String? = null): String {
-        val params = listOfNotNull(partyId?.let { "partyId=$it" }, productId?.let { "productId=$it" })
+    const val TX_NEW = "txNew/{type}?partyId={partyId}&productId={productId}&billId={billId}"
+    fun txNew(type: TxType, partyId: String? = null, productId: String? = null, billId: String? = null): String {
+        val params = listOfNotNull(partyId?.let { "partyId=$it" }, productId?.let { "productId=$it" }, billId?.let { "billId=$it" })
         return "txNew/${type.name}" + if (params.isEmpty()) "" else params.joinToString("&", prefix = "?")
     }
 
@@ -88,6 +116,13 @@ object Routes {
 
     const val TRANSACTIONS = "transactions"
     const val BUSINESS = "business"
+    const val BOOK_NEW = "bookNew"
+    const val LISTS = "lists"
+    const val BUDGET = "budget"
+    const val BILLS = "bills"
+    const val BILL_EDIT = "billEdit?id={id}"
+    fun billEdit(id: String? = null) = "billEdit" + (id?.let { "?id=$it" } ?: "")
+    const val APP_LOCK = "appLock"
     const val ACCOUNT = "account"
     const val PROFILE = "profile"
     const val CONTACT = "contact"
@@ -106,6 +141,17 @@ private val tabs = listOf(
     Tab(Routes.REPORTS, R.string.nav_reports, Icons.Rounded.BarChart),
     Tab(Routes.MORE, R.string.nav_more, Icons.Rounded.MoreHoriz),
 )
+
+/** The app, or the lock screen in its place. What was open (and half written) is still there after unlocking. */
+@Composable
+fun LockedAppRoot(container: AppContainer, start: StartState, lock: LockSettings) {
+    val app = rememberSaveableStateHolder()
+    if (start == StartState.Main && lock.on && !container.appLock.unlocked) {
+        LockScreen(lock.biometric)
+    } else {
+        app.SaveableStateProvider("app") { AppRoot(container, start) }
+    }
+}
 
 @Composable
 fun AppRoot(container: AppContainer, start: StartState) {
@@ -128,9 +174,55 @@ fun NavHostController.switchTab(route: String) {
 
 @Composable
 private fun MainNav() {
+    val container = appContainer()
+    val slot by container.settings.openBook.collectAsStateWithLifecycle(initialValue = null)
+    // Wait for the book, so a personal user never sees the shop home flash by.
+    val open = slot ?: return
+    val screens = viewModel<BookScreens>()
+    // Another book starts from its own home, with nothing left of the one before.
+    key(open.file) {
+        remember { container.show(open.file) }
+        val owner = remember { screens.owner(open.file) }
+        LaunchedEffect(Unit) { screens.keepOnly(open.file) }
+        val book = remember(open.profile) { open.profile.toBook() }
+        val context = LocalContext.current
+        LaunchedEffect(open.profile.name, open.profile.kind, LocalBengali.current) { QuickEntryWidget.refresh(context) }
+        CompositionLocalProvider(LocalBook provides book, LocalViewModelStoreOwner provides owner) { BookNav(book) }
+    }
+}
+
+/** Screen data of the open book; that of the book before is dropped. */
+class BookScreens : ViewModel() {
+    private class Owner : ViewModelStoreOwner {
+        override val viewModelStore = ViewModelStore()
+    }
+
+    private val owners = mutableMapOf<String, Owner>()
+
+    fun owner(file: String): ViewModelStoreOwner = owners.getOrPut(file) { Owner() }
+
+    fun keepOnly(file: String) {
+        (owners.keys - file).forEach { owners.remove(it)?.viewModelStore?.clear() }
+    }
+
+    override fun onCleared() = owners.values.forEach { it.viewModelStore.clear() }
+}
+
+@Composable
+private fun BookNav(book: Book) {
+    val tabs = if (book.personal) tabs.filter { it.route != Routes.PRODUCTS } else tabs
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
+    val container = appContainer()
+    LaunchedEffect(route) { route?.let(container.usage::screen) }
+    // After the graph is set (this effect runs once the NavHost below is composed).
+    LaunchedEffect(Unit) {
+        container.entryToOpen.filterNotNull().collect { type ->
+            container.entryToOpen.value = null
+            nav.navigate(Routes.txNew(type)) { launchSingleTop = true }
+        }
+    }
     val showBar = tabs.any { it.route == route }
 
     Scaffold(
@@ -156,10 +248,10 @@ private fun MainNav() {
             startDestination = Routes.HOME,
             modifier = Modifier.padding(bottom).consumeWindowInsets(bottom),
         ) {
-            composable(Routes.HOME) { HomeScreen(nav) }
+            composable(Routes.HOME) { if (book.personal) PersonalHomeScreen(nav) else HomeScreen(nav) }
             composable(Routes.PARTIES) { PartiesScreen(nav) }
             composable(Routes.PRODUCTS) { ProductsScreen(nav) }
-            composable(Routes.REPORTS) { ReportsScreen(nav) }
+            composable(Routes.REPORTS) { if (book.personal) PersonalReportScreen(nav) else ReportsScreen(nav) }
             composable(Routes.MORE) { MoreScreen(nav) }
 
             composable(Routes.PARTY, listOf(navArgument("id") { type = NavType.StringType })) { PartyDetailScreen(nav) }
@@ -183,12 +275,22 @@ private fun MainNav() {
                     navArgument("type") { type = NavType.StringType },
                     navArgument("partyId") { type = NavType.StringType; nullable = true; defaultValue = null },
                     navArgument("productId") { type = NavType.StringType; nullable = true; defaultValue = null },
+                    navArgument("billId") { type = NavType.StringType; nullable = true; defaultValue = null },
                 ),
             ) { TxEntryScreen(nav) }
             composable(Routes.TX, listOf(navArgument("id") { type = NavType.StringType })) { TxDetailScreen(nav) }
             composable(Routes.TRANSACTIONS) { TransactionsScreen(nav) }
 
             composable(Routes.BUSINESS) { BusinessSetupScreen(editMode = true, onDone = { nav.popBackStack() }) }
+            composable(Routes.BOOK_NEW) { BusinessSetupScreen(newBook = true, onDone = { nav.popBackStack() }) }
+            composable(Routes.LISTS) { ListsScreen(nav) }
+            composable(Routes.BUDGET) { BudgetScreen(nav) }
+            composable(Routes.BILLS) { BillsScreen(nav) }
+            composable(
+                Routes.BILL_EDIT,
+                listOf(navArgument("id") { type = NavType.StringType; nullable = true; defaultValue = null }),
+            ) { BillEditScreen(nav, it.arguments?.getString("id")) }
+            composable(Routes.APP_LOCK) { AppLockScreen(nav) }
             composable(Routes.ACCOUNT) { AccountScreen(nav) }
             composable(Routes.PROFILE) { ProfileScreen(editMode = true, onDone = { nav.popBackStack() }) }
             composable(Routes.CONTACT) { ContactScreen(nav) }

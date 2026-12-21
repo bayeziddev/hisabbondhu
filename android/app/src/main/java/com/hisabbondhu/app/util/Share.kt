@@ -7,6 +7,7 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.content.FileProvider
+import com.hisabbondhu.app.HisabApp
 import com.hisabbondhu.app.R
 import com.hisabbondhu.app.core.Money
 import java.io.File
@@ -69,10 +70,23 @@ object Share {
     }
 
     fun file(context: Context, file: File, mime: String, title: String) {
+        (context.applicationContext as? HisabApp)?.container?.usage?.count("share_" + file.extension.lowercase())
         val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
         val send = Intent(Intent.ACTION_SEND).apply {
             type = mime
             putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_SUBJECT, title)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        start(context, Intent.createChooser(send, title))
+    }
+
+    fun files(context: Context, files: List<File>, mime: String, title: String) {
+        if (files.size == 1) return file(context, files[0], mime, title)
+        val uris = files.map { FileProvider.getUriForFile(context, context.packageName + ".fileprovider", it) }
+        val send = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+            type = mime
+            putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
             putExtra(Intent.EXTRA_SUBJECT, title)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }

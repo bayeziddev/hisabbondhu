@@ -16,13 +16,19 @@ import com.hisabbondhu.app.data.local.ProductWithStock
 import com.hisabbondhu.app.data.local.TxRow
 import com.hisabbondhu.app.data.repo.LedgerValidationException
 import com.hisabbondhu.app.data.repo.TxDraft
+import com.hisabbondhu.app.domain.BookConfig
+import com.hisabbondhu.app.domain.BookKind
+import com.hisabbondhu.app.domain.BookList
+import com.hisabbondhu.app.domain.BudgetUse
 import com.hisabbondhu.app.domain.Ledger
 import com.hisabbondhu.app.domain.Memo
 import com.hisabbondhu.app.domain.PartyType
 import com.hisabbondhu.app.domain.PayMethod
 import com.hisabbondhu.app.domain.TxType
+import com.hisabbondhu.app.ui.screens.reports.byCategory
 import com.hisabbondhu.app.util.ReceiptData
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -31,10 +37,20 @@ data class CartLine(val product: ProductEntity, val qtyMilli: Long, val ratePais
     val totalPaisa: Long get() = maxOf(0, Qty.lineTotal(qtyMilli, ratePaisa) - discountPaisa)
 }
 
-class TxEntryViewModel(private val c: AppContainer, state: SavedStateHandle) : ViewModel() {
+class TxEntryViewModel(
+    private val c: AppContainer,
+    state: SavedStateHandle,
+    kind: BookKind = BookKind.SHOP,
+) : ViewModel() {
     val type: TxType = TxType.valueOf(checkNotNull(state.get<String>("type")))
     private val initialPartyId: String? = state["partyId"]
     private val initialProductId: String? = state["productId"]
+    /** The monthly bill this expense pays; it moves to the next month once this is saved. */
+    private var billId: String? = state["billId"]
+
+    private val personal = kind == BookKind.PERSONAL
+    /** Personal books write a purchase only for what was bought on credit; paid shopping is an expense. */
+    private val shopCredit = personal && type == TxType.PURCHASE
 
     var party by mutableStateOf<PartyEntity?>(null)
     var product by mutableStateOf<ProductEntity?>(null)
@@ -43,9 +59,11 @@ class TxEntryViewModel(private val c: AppContainer, state: SavedStateHandle) : V
     var rate by mutableStateOf("")
     var discount by mutableStateOf("")
     var paid by mutableStateOf("")
-    var credit by mutableStateOf(initialPartyId != null && (type == TxType.SALE || type == TxType.PURCHASE))
+    var credit by mutableStateOf(shopCredit || (initialPartyId != null && (type == TxType.SALE || type == TxType.PURCHASE)))
     var method by mutableStateOf(PayMethod.CASH)
-    var category by mutableStateOf("other")
+    var category by mutableStateOf(BookConfig.OTHER)
+    /** Personal books: who it was for; null = not said. */
+    var member by mutableStateOf<String?>(null)
     var note by mutableStateOf("")
     var occurredAt by mutableStateOf(Dates.now())
     var increase by mutableStateOf(true)
@@ -55,19 +73,39 @@ class TxEntryViewModel(private val c: AppContainer, state: SavedStateHandle) : V
         private set
     /** What was just saved: one row per product. */
     var saved by mutableStateOf<List<TxRow>?>(null)
+    var budgetAlerts by mutableStateOf<List<BudgetUse>>(emptyList())
+        private set
     var saving by mutableStateOf(false)
 
     val parties = c.ledger.allParties().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val products = c.ledger.products().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val showsParty = type !in setOf(TxType.EXPENSE, TxType.STOCK_ADJUST, TxType.CASH_IN, TxType.CASH_OUT)
-    val showsProduct = Ledger.usesProduct(type)
+    val showsProduct = Ledger.usesProduct(type) && !personal
     val allowsCredit = Ledger.allowsCredit(type)
-    val defaultPartyType: PartyType = Ledger.defaultPartyType(type) ?: PartyType.CUSTOMER
+    val showsCreditSwitch = allowsCredit && !shopCredit
+    val defaultPartyType: PartyType = when {
+        shopCredit -> PartyType.SUPPLIER
+        personal -> PartyType.CUSTOMER
+        else -> Ledger.defaultPartyType(type) ?: PartyType.CUSTOMER
+    }
+    /** The list its categories come from; null when this entry has none. */
+    val categories: BookList? = when {
+        type == TxType.EXPENSE || shopCredit -> BookList.EXPENSE
+        personal && type == TxType.CASH_IN -> BookList.INCOME
+        else -> null
+    }
+    val showsMember = personal && categories == BookList.EXPENSE
 
     init {
         viewModelScope.launch {
             initialPartyId?.let { party = c.ledger.getParty(it) }
+            billId?.let { id ->
+                val bill = BookConfig.parse(c.settings.currentBusiness()?.config).bills.firstOrNull { it.id == id } ?: return@let
+                if (bill.amountPaisa > 0) amount = Money.toInput(bill.amountPaisa)
+                category = bill.category
+                note = bill.name
+            }
             initialProductId?.let { id -> c.ledger.getProduct(id)?.let { selectProduct(it) } }
         }
     }
@@ -155,7 +193,8 @@ class TxEntryViewModel(private val c: AppContainer, state: SavedStateHandle) : V
             totalPaisa = totalPaisa,
             paidPaisa = paidPaisa,
             method = method,
-            category = if (type == TxType.EXPENSE) category else null,
+            category = if (categories != null) category else null,
+            member = if (showsMember) member else null,
             note = note,
             occurredAt = occurredAt,
         )
@@ -183,6 +222,10 @@ class TxEntryViewModel(private val c: AppContainer, state: SavedStateHandle) : V
         viewModelScope.launch {
             try {
                 val rows = c.ledger.addMemo(drafts)
+                c.usage.saved(rows.first().type, rows.size)
+                billId?.let { c.book.billDone(it) }
+                billId = null
+                budgetAlerts = if (showsMember) budgetAlerts() else emptyList()
                 val names = (items.map { it.product } + listOfNotNull(product)).associateBy { it.id }
                 saved = rows.map { tx ->
                     val p = tx.productId?.let { names[it] }
@@ -196,6 +239,15 @@ class TxEntryViewModel(private val c: AppContainer, state: SavedStateHandle) : V
         }
     }
 
+    /** The budgets this expense counts in that are nearly or fully used. */
+    private suspend fun budgetAlerts(): List<BudgetUse> {
+        val config = BookConfig.parse(c.settings.currentBusiness()?.config)
+        if (config.budget.isEmpty() && config.budgetTotal <= 0) return emptyList()
+        val (from, to) = Dates.range(Dates.month(occurredAt))
+        val spent = c.ledger.spending(from, to).first().byCategory().associate { it.key to it.amount }
+        return config.budgetUse(spent).filter { (it.key == null || it.key == category) && it.level != BudgetUse.Level.OK }
+    }
+
     /** Clear the form for the next entry but keep the type (fast repeated entry at the counter). */
     fun reset() {
         saved = null
@@ -203,7 +255,8 @@ class TxEntryViewModel(private val c: AppContainer, state: SavedStateHandle) : V
         party = null
         product = null
         amount = ""; qty = "1"; rate = ""; discount = ""; paid = ""; note = ""
-        credit = false
+        credit = shopCredit
+        member = null
         occurredAt = Dates.now()
         error = null
     }

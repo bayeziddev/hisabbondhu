@@ -79,3 +79,15 @@ adminRoutes.get('/stats', async (c) => {
     .bind(t - 7 * 86400_000, t - 7 * 86400_000).first();
   return c.json(s);
 });
+
+/** Which features are used, and crashes. `?days=30` (1–400). active_day ÷ days ≈ phones that opened the app per day. */
+adminRoutes.get('/usage', async (c) => {
+  const days = Math.min(400, Math.max(1, Number(c.req.query('days')) || 30));
+  const since = new Date(Date.now() - days * 86400_000).toISOString().slice(0, 10);
+  const [events, active, crashes] = await c.env.DB.batch([
+    c.env.DB.prepare('SELECT name, kind, SUM(count) AS count FROM app_events WHERE day > ? GROUP BY name, kind ORDER BY count DESC').bind(since),
+    c.env.DB.prepare("SELECT day, SUM(count) AS phones FROM app_events WHERE name = 'active_day' AND day > ? GROUP BY day ORDER BY day").bind(since),
+    c.env.DB.prepare('SELECT app_version, android, count, first_day, last_day, trace FROM app_crashes WHERE last_day > ? ORDER BY count DESC LIMIT 100').bind(since),
+  ]);
+  return c.json({ days, events: events.results, active_per_day: active.results, crashes: crashes.results });
+});

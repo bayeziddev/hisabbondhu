@@ -4,8 +4,8 @@
 Pages: index, privacy, terms, your-rights, data-deletion, contact, 404."""
 import os
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-EFFECTIVE_BN = "২৭ নভেম্বর ২০২৬"
-EFFECTIVE_EN = "27 November 2026"
+EFFECTIVE_BN = "২১ ডিসেম্বর ২০২৬"
+EFFECTIVE_EN = "21 December 2026"
 
 HEAD = """<!doctype html>
 <html lang="bn" data-lang="bn">
@@ -127,7 +127,7 @@ PRIV_BN = f"""
 প্রশ্ন থাকলে যোগাযোগ করুন: {EMAIL}</p>
 
 <div class="note"><b>সংক্ষেপে:</b> প্রতিটি দোকানের একটি অ্যাকাউন্ট থাকে (ইমেইল কোড দিয়ে প্রবেশ)। হিসাব আগে আপনার ফোনে সংরক্ষিত হয় এবং ইন্টারনেট পেলে ব্যাকআপ ও sync-এর জন্য আমাদের সার্ভারে নিরাপদে রাখা হয়।
-আমরা বিজ্ঞাপন দেখাই না, তথ্য বিক্রি করি না, কোনো অ্যানালিটিক্স বা ট্র্যাকিং SDK ব্যবহার করি না। প্রচারমূলক বার্তা শুধু আপনি সম্মতি দিলে পাঠানো হয়।</div>
+আমরা বিজ্ঞাপন দেখাই না, তথ্য বিক্রি করি না, অন্য কোম্পানির কোনো অ্যানালিটিক্স বা ট্র্যাকিং SDK ব্যবহার করি না। প্রচারমূলক বার্তা শুধু আপনি সম্মতি দিলে পাঠানো হয়।</div>
 
 <h2>১. আমরা কোন তথ্য সংগ্রহ করি</h2>
 <table>
@@ -143,6 +143,7 @@ PRIV_BN = f"""
 <tr><td>IP ঠিকানা ও প্রযুক্তিগত লগ</td><td>সার্ভারে অনুরোধ এলে</td><td>নিরাপত্তা, অপব্যবহার ও স্প্যাম রোধ (রেট লিমিট), সমস্যা সমাধান</td></tr>
 <tr><td>রেফারেল তথ্য: আপনার রেফারেল কোড, কোন কোড দিয়ে যোগ দিয়েছেন, হিসাব পয়েন্টের হিসাব, Pro-এর মেয়াদ। বন্ধুর লিংক থেকে ইনস্টল করলে Play Store যে কোডটি দেয় (Install Referrer) সেটি ফোনেই পড়া হয়</td><td>রেফারেল স্ক্রিন খুললে বা কোড দিলে</td><td>পয়েন্ট দেওয়া ও Pro চালু করা; অপব্যবহার রোধ (একই ফোনে দুই অ্যাকাউন্ট কিনা দেখতে ডিভাইস আইডি মেলানো হয়)</td></tr>
 <tr><td>আপনার পাঠানো মেসেজ (নাম, মোবাইল/ইমেইল, বিষয়, মেসেজ)</td><td>যোগাযোগ ফর্ম ব্যবহার করলে</td><td>আপনার প্রশ্নের উত্তর দেওয়া</td></tr>
+<tr><td>ব্যবহারের মোট সংখ্যা (কোন স্ক্রিন বা ফিচার কতবার ব্যবহার হলো), অ্যাপের ভার্সন, খাতার ধরন এবং অ্যাপ হঠাৎ বন্ধ হলে তার প্রযুক্তিগত রিপোর্ট। নাম, টাকা, নোট বা ফোন নম্বর থাকে না, আর কোন অ্যাকাউন্ট থেকে এসেছে তা রাখা হয় না</td><td>দিনে একবার sync-এর সময়; <b>আরও → অ্যাপ ভালো করতে সাহায্য করুন</b> থেকে বন্ধ করা যায়</td><td>কোন ফিচার কাজে লাগে জানা ও সমস্যা ঠিক করা</td></tr>
 </table>
 <p><b>যা আমরা সংগ্রহ করি না:</b> লোকেশন, আপনার পুরো ফোনবুক, SMS পড়া, ছবি/ফাইল, বিজ্ঞাপন আইডি (Advertising ID), বা কোনো ব্যাংক/মোবাইল ব্যাংকিং অ্যাকাউন্টের তথ্য।
 ফোনবুক থেকে কাস্টমার যোগ করলে Android-এর সিস্টেম পিকার শুধু আপনার বাছাই করা একটি নম্বর অ্যাপকে দেয় — অ্যাপের ফোনবুক পড়ার অনুমতি নেই।</p>
@@ -178,6 +179,7 @@ PRIV_BN = f"""
 <li>প্রতিটি ব্যবসার তথ্য আলাদা রাখা হয় (tenant isolation) — অন্য কেউ আপনার হিসাব দেখতে পারে না।</li>
 <li>OTP অনুরোধ ও ভুল চেষ্টার সীমা, অপব্যবহার রোধে রেট লিমিট।</li>
 <li>লেনদেন মুছে ফেলা যায় না, শুধু বাতিল হিসাব যোগ হয় — হিসাবের অডিট ট্রেইল থাকে।</li>
+<li>চাইলে PIN দিয়ে অ্যাপ লক করা যায়। PIN শুধু আপনার ফোনে হ্যাশ করে রাখা হয়, আমাদের কাছে আসে না। আঙুলের ছাপ বা মুখ ফোন নিজে মেলায়; অ্যাপ শুধু জানে মিলেছে কি না।</li>
 </ul>
 <p>কোনো ব্যবস্থাই ১০০% নিরাপদ নয়; নিরাপত্তা ঘটনা ঘটলে আমরা যুক্তিসঙ্গত সময়ের মধ্যে আক্রান্ত ব্যবহারকারীদের জানাবো।</p>
 
@@ -188,6 +190,7 @@ PRIV_BN = f"""
 <tr><td>OTP কোড (হ্যাশ)</td><td>সর্বোচ্চ ২৪ ঘণ্টা</td></tr>
 <tr><td>লগইন সেশন</td><td>শেষ ব্যবহারের পর ৬০ দিন; লগআউট বা বাতিলের ৩০ দিন পর মুছে যায়</td></tr>
 <tr><td>নিরাপত্তা/অডিট লগ</td><td>১২ মাস</td></tr>
+<tr><td>ব্যবহারের মোট সংখ্যা · ক্র্যাশ রিপোর্ট (কোনো অ্যাকাউন্টের সাথে যুক্ত নয়)</td><td>৪০০ দিন · ১৮০ দিন</td></tr>
 <tr><td>সাপ্তাহিক দুর্যোগ-পুনরুদ্ধার কপি</td><td>সর্বোচ্চ ৮ সপ্তাহ; অ্যাকাউন্ট মুছলে সঙ্গে সঙ্গে মুছে ফেলা হয়</td></tr>
 <tr><td>ডেটাবেসের স্বয়ংক্রিয় পয়েন্ট-ইন-টাইম ব্যাকআপ (Cloudflare D1)</td><td>৩০ দিন পর নিজে থেকে মুছে যায়</td></tr>
 <tr><td>যোগাযোগ ফর্মের মেসেজ</td><td>সর্বোচ্চ ২ বছর</td></tr>
@@ -203,7 +206,7 @@ PRIV_BN = f"""
 <p>তথ্য দেখা, সংশোধন, এক্সপোর্ট (CSV/JSON), মুছে ফেলা ও সম্মতি প্রত্যাহারের অধিকার আছে। বিস্তারিত: <a href="your-rights.html">আপনার অধিকার</a>।</p>
 
 <h2>৯. শিশুদের গোপনীয়তা</h2>
-<p>এই অ্যাপ ব্যবসা পরিচালনাকারী প্রাপ্তবয়স্কদের জন্য। আমরা জেনেশুনে ১৮ বছরের কম বয়সী কারো তথ্য সংগ্রহ করি না। এমন তথ্য পেলে মুছে ফেলবো।</p>
+<p>এই অ্যাপ ব্যবসা বা নিজের ও পরিবারের হিসাব রাখেন এমন প্রাপ্তবয়স্কদের জন্য। আমরা জেনেশুনে ১৮ বছরের কম বয়সী কারো তথ্য সংগ্রহ করি না। এমন তথ্য পেলে মুছে ফেলবো।</p>
 
 <h2>১০. পরিবর্তন</h2>
 <p>নীতিতে বড় পরিবর্তন হলে অ্যাপ বা ওয়েবসাইটে জানানো হবে এবং কার্যকর তারিখ হালনাগাদ করা হবে।</p>
@@ -219,7 +222,7 @@ PRIV_EN = f"""
 why we collect it, how we protect it, and the rights you have. Questions: {EMAIL}</p>
 
 <div class="note"><b>In short:</b> every shop has an account (sign in with an emailed code). Records are saved on your phone first and, when online, stored securely on our servers for backup and sync.
-We show no ads, never sell data, and use no analytics or tracking SDKs. Promotional messages are sent only if you opt in.</div>
+We show no ads, never sell data, and use no third-party analytics or tracking SDKs. Promotional messages are sent only if you opt in.</div>
 
 <h2>1. Information we collect</h2>
 <table>
@@ -235,6 +238,7 @@ We show no ads, never sell data, and use no analytics or tracking SDKs. Promotio
 <tr><td>IP address and technical logs</td><td>When the server receives a request</td><td>Security, abuse and spam prevention (rate limiting), troubleshooting</td></tr>
 <tr><td>Referral data: your referral code, the code you joined with, your Hisab points history, Pro expiry. If you install from a friend's link, the code the Play Store passes (Install Referrer) is read on the phone</td><td>When you open the referral screen or enter a code</td><td>Awarding points and turning on Pro; preventing abuse (device IDs are compared to spot two accounts on one phone)</td></tr>
 <tr><td>Messages you send us (name, mobile/email, subject, message)</td><td>When you use the contact form</td><td>Replying to you</td></tr>
+<tr><td>Usage totals (how many times a screen or feature was used), app version, type of ledger, and a technical report if the app crashes. They contain no names, amounts, notes or phone numbers, and we do not store which account they came from</td><td>Once a day while syncing; you can turn it off in <b>More → Help improve the app</b></td><td>Knowing which features are useful and fixing problems</td></tr>
 </table>
 <p><b>We do not collect:</b> location, your full contact list, SMS contents, photos/files, the Advertising ID, or any bank/mobile-wallet account credentials.
 When you add a customer from contacts, Android's system picker gives the app only the single number you choose — the app has no permission to read your contacts.</p>
@@ -271,6 +275,7 @@ Anyone whose details are in a mess can ask the manager, or us, to remove their n
 <li>Each business's data is isolated (tenant isolation) — nobody else can access your ledger.</li>
 <li>Limits on OTP requests and wrong attempts; rate limiting against abuse.</li>
 <li>Transactions cannot be deleted, only reversed — keeping an audit trail of your accounts.</li>
+<li>You can lock the app with a PIN. The PIN is kept only on your phone, as a hash, and is never sent to us. Fingerprint or face is checked by the phone itself; the app only learns whether it matched.</li>
 </ul>
 <p>No system is 100% secure; if a security incident affects you, we will notify you within a reasonable time.</p>
 
@@ -281,6 +286,7 @@ Anyone whose details are in a mess can ask the manager, or us, to remove their n
 <tr><td>OTP codes (hashed)</td><td>Up to 24 hours</td></tr>
 <tr><td>Login sessions</td><td>60 days after last use; removed 30 days after logout/revocation</td></tr>
 <tr><td>Security/audit logs</td><td>12 months</td></tr>
+<tr><td>Usage totals · crash reports (not linked to any account)</td><td>400 days · 180 days</td></tr>
 <tr><td>Weekly disaster-recovery snapshots</td><td>Up to 8 weeks; deleted immediately when the account is deleted</td></tr>
 <tr><td>Automatic point-in-time database backups (Cloudflare D1)</td><td>Expire automatically after 30 days</td></tr>
 <tr><td>Contact form messages</td><td>Up to 2 years</td></tr>
@@ -297,7 +303,7 @@ Server data is deleted immediately; automatic backup copies expire within 30 day
 <p>You can access, correct, export (CSV/JSON), and delete your data, and withdraw consent. Details: <a href="your-rights.html">Your rights</a>.</p>
 
 <h2>9. Children</h2>
-<p>The app is intended for adults running a business. We do not knowingly collect information from anyone under 18 and will delete it if we learn of it.</p>
+<p>The app is intended for adults who keep business, personal or family accounts. We do not knowingly collect information from anyone under 18 and will delete it if we learn of it.</p>
 
 <h2>10. Changes</h2>
 <p>If we make material changes, we will announce them in the app or on this website and update the effective date.</p>
@@ -343,7 +349,7 @@ TERMS_BN = f"""
 </ul>
 <h2>৭. ব্যক্তিগত খাতা ও গ্রুপ খাতা (মেস/হোস্টেল)</h2>
 <ul>
-<li>ব্যক্তিগত খাতা ফ্রি। দোকানের বাকির খাতা ফ্রিতে সর্বোচ্চ ৫টি দোকানের জন্য; বেশি লাগলে হিসাব পয়েন্ট দিয়ে আনলক করা যায়।</li>
+<li>ব্যক্তিগত খাতা ফ্রি। দোকানের বাকির খাতাও এখন ফ্রি, দোকানের সংখ্যার কোনো সীমা নেই। পরে সীমা চালু হলে আগে জানানো হবে, আর আগের লেখা হিসাব থেকে যাবে।</li>
 <li>মেস/গ্রুপ খাতায় গ্রুপের <b>সব অনুমোদিত সদস্য পুরো গ্রুপের হিসাব দেখেন</b> — সদস্যদের নাম, মিল, জমা, বাজার, বিল ও কার কত পাওনা-দেনা। গ্রুপে যোগ দিয়ে আপনি এতে সম্মত হন।</li>
 <li>ম্যানেজার শুধু সম্মতি দেওয়া মানুষকেই সদস্য হিসেবে যোগ করবেন। হিসাব সঠিক রাখার দায়িত্ব ম্যানেজার ও সদস্যদের; প্রতিটি এন্ট্রিতে কে লিখেছেন তা দেখা যায়।</li>
 <li>হিসাববন্ধু শুধু হিসাব রাখার টুল — অ্যাপের মাধ্যমে কোনো টাকা লেনদেন হয় না, এবং সদস্যদের মধ্যে টাকা-পয়সার বিরোধে আমরা কোনো পক্ষ নই।</li>
@@ -396,7 +402,7 @@ If paid features are introduced, prices and terms will be shown clearly in advan
 </ul>
 <h2>7. Personal ledgers and group ledgers (mess/hostel)</h2>
 <ul>
-<li>Personal ledgers are free. The shop-dues ledger covers up to 5 shops for free; more can be unlocked with Hisab points.</li>
+<li>Personal ledgers are free. The shop-dues ledger is also free for now, with no limit on the number of shops. If a limit is added later we will tell you first, and entries you already made will stay.</li>
 <li>In a mess/group ledger, <b>all approved members see the whole group's records</b> — members' names, meals, deposits, grocery, bills and what each member owes or is owed. By joining a group you agree to this.</li>
 <li>A manager may add only people who have agreed to be members. Keeping the records accurate is the responsibility of the manager and the members; every entry shows who recorded it.</li>
 <li>HisabBondhu is only a record-keeping tool — no money moves through the app, and we are not a party to money disputes between members.</li>

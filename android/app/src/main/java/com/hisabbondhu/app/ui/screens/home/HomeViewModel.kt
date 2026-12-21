@@ -10,6 +10,7 @@ import com.hisabbondhu.app.data.local.PeriodSummary
 import com.hisabbondhu.app.data.local.TxRow
 import com.hisabbondhu.app.ui.components.SyncUiState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -39,14 +40,21 @@ fun syncUiState(loggedIn: Boolean, online: Boolean, running: Boolean, pending: I
     else -> SyncUiState.SYNCED
 }
 
+data class HomeSync(
+    val state: SyncUiState = SyncUiState.OFFLINE_ONLY,
+    val pending: Int = 0,
+    val online: Boolean = true,
+)
+
+/** What the sync chip and the offline banner show on both home screens. */
+fun homeSync(c: AppContainer): Flow<HomeSync> = combine(
+    c.settings.auth, c.connectivity.online, c.scheduler.running, c.ledger.pending(), c.settings.syncInfo,
+) { auth, online, running, pending, info ->
+    HomeSync(syncUiState(auth.loggedIn, online, running, pending.total, info.lastError, pending.rejected), pending.total, online)
+}
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModel(c: AppContainer) : ViewModel() {
-    private val syncState = combine(
-        c.settings.auth, c.connectivity.online, c.scheduler.running, c.ledger.pending(), c.settings.syncInfo,
-    ) { auth, online, running, pending, info ->
-        Triple(syncUiState(auth.loggedIn, online, running, pending.total, info.lastError, pending.rejected), pending.total, online)
-    }
-
     private val money = combine(
         Dates.today().flatMapLatest { day -> Dates.range(ReportPeriod.TODAY, day).let { (from, to) -> c.ledger.summary(from, to) } },
         c.ledger.dueTotals(),
@@ -63,7 +71,7 @@ class HomeViewModel(c: AppContainer) : ViewModel() {
         )
     }
 
-    val ui: StateFlow<HomeUi> = combine(money, c.ledger.recent(8), syncState) { m, recent, s ->
-        m.copy(recent = recent, sync = s.first, pending = s.second, online = s.third, loaded = true)
+    val ui: StateFlow<HomeUi> = combine(money, c.ledger.recent(8), homeSync(c)) { m, recent, s ->
+        m.copy(recent = recent, sync = s.state, pending = s.pending, online = s.online, loaded = true)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUi())
 }

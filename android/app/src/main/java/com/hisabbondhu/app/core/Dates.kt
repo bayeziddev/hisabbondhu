@@ -3,6 +3,7 @@ package com.hisabbondhu.app.core
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.YearMonth
 import java.time.ZonedDateTime
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -56,6 +57,15 @@ object Dates {
             ReportPeriod.ALL -> 0L to Long.MAX_VALUE
         }
     }
+
+    /** [from, to) of a calendar month. */
+    fun range(month: YearMonth): Pair<Long, Long> = startOfDay(month.atDay(1)) to startOfDay(month.plusMonths(1).atDay(1))
+
+    fun month(ms: Long = now()): YearMonth = YearMonth.from(localDate(ms))
+
+    fun formatMonth(month: YearMonth, bengali: Boolean): String =
+        if (bengali) bnMonths[month.monthValue - 1] + Money.toBengaliDigits(" ${month.year}")
+        else "${enMonths[month.monthValue - 1]} ${month.year}"
 
     fun formatDate(ms: Long, bengali: Boolean): String {
         val d = localDate(ms)

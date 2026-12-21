@@ -26,7 +26,6 @@ import com.hisabbondhu.app.R
 import com.hisabbondhu.app.core.Dates
 import com.hisabbondhu.app.core.Money
 import com.hisabbondhu.app.core.Qty
-import com.hisabbondhu.app.domain.PartyType
 import com.hisabbondhu.app.domain.PayMethod
 import com.hisabbondhu.app.domain.TxType
 import com.hisabbondhu.app.ui.theme.LocalMoneyColors
@@ -116,25 +115,6 @@ fun PayMethod.icon(): ImageVector = when (this) {
     PayMethod.BANK -> Icons.Rounded.AccountBalance
     PayMethod.CARD -> Icons.Rounded.CreditCard
     PayMethod.OTHER -> Icons.Rounded.AccountBalanceWallet
-}
-
-@StringRes
-fun PartyType.labelRes(): Int = when (this) {
-    PartyType.CUSTOMER -> R.string.customer
-    PartyType.SUPPLIER -> R.string.supplier
-}
-
-@StringRes
-fun expenseCategoryRes(key: String?): Int = when (key) {
-    "rent" -> R.string.exp_rent
-    "salary" -> R.string.exp_salary
-    "electricity" -> R.string.exp_electricity
-    "transport" -> R.string.exp_transport
-    "food" -> R.string.exp_food
-    "mobile" -> R.string.exp_mobile
-    "repair" -> R.string.exp_repair
-    "tax" -> R.string.exp_tax
-    else -> R.string.exp_other
 }
 
 @StringRes

@@ -18,20 +18,27 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.CardGiftcard
+import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.Chat
 import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.DeleteForever
+import androidx.compose.material.icons.rounded.DonutLarge
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.EventRepeat
 import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.LibraryBooks
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Policy
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.SupportAgent
 import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -57,8 +64,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import com.hisabbondhu.app.BuildConfig
 import com.hisabbondhu.app.R
+import com.hisabbondhu.app.data.prefs.LockSettings
 import com.hisabbondhu.app.sync.Notifications
 import com.hisabbondhu.app.ui.LocalBengali
+import com.hisabbondhu.app.ui.LocalBook
 import com.hisabbondhu.app.ui.appContainer
 import com.hisabbondhu.app.ui.businessTypeRes
 import com.hisabbondhu.app.ui.components.AppTopBar
@@ -67,7 +76,9 @@ import com.hisabbondhu.app.ui.components.NavRow
 import com.hisabbondhu.app.ui.components.RowDivider
 import com.hisabbondhu.app.ui.components.SectionCard
 import com.hisabbondhu.app.ui.nav.Routes
+import com.hisabbondhu.app.ui.screens.books.BooksSheet
 import com.hisabbondhu.app.util.Share
+import com.hisabbondhu.app.widget.QuickEntryWidget
 import kotlinx.coroutines.launch
 
 @Composable
@@ -78,7 +89,13 @@ fun MoreScreen(nav: NavHostController) {
     val business by container.settings.business.collectAsStateWithLifecycle<com.hisabbondhu.app.data.prefs.BusinessProfile?>(initialValue = null)
     val auth by container.settings.auth.collectAsStateWithLifecycle<com.hisabbondhu.app.data.prefs.AuthState?>(initialValue = null)
     val reminders by container.settings.remindersEnabled.collectAsStateWithLifecycle(initialValue = true)
+    val lock by container.settings.lock.collectAsStateWithLifecycle(initialValue = LockSettings())
+    val usageOn by container.settings.usageEnabled.collectAsStateWithLifecycle(initialValue = true)
+    val book = LocalBook.current
     var showLanguage by remember { mutableStateOf(false) }
+    val canAddWidget = remember { QuickEntryWidget.canAdd(context) }
+    var showBooks by remember { mutableStateOf(false) }
+    if (showBooks) BooksSheet(nav) { showBooks = false }
     val bengali = LocalBengali.current
     val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
@@ -97,7 +114,7 @@ fun MoreScreen(nav: NavHostController) {
                             Text(business?.name.orEmpty(), style = MaterialTheme.typography.titleMedium)
                             val sub = listOfNotNull(
                                 business?.ownerName?.takeIf { it.isNotBlank() },
-                                business?.type?.let { stringResource(businessTypeRes(it)) },
+                                if (book.personal) stringResource(R.string.kind_personal) else business?.type?.let { stringResource(businessTypeRes(it)) },
                             ).joinToString(" • ")
                             Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -107,6 +124,8 @@ fun MoreScreen(nav: NavHostController) {
             }
             item {
                 SectionCard(contentPadding = PaddingValues(vertical = 8.dp)) {
+                    NavRow(Icons.Rounded.LibraryBooks, stringResource(R.string.books_title), stringResource(R.string.books_desc), tag = "nav_books") { showBooks = true }
+                    RowDivider()
                     NavRow(
                         Icons.Rounded.CardGiftcard,
                         stringResource(R.string.referral_title),
@@ -116,12 +135,23 @@ fun MoreScreen(nav: NavHostController) {
                 }
             }
             item {
+                SectionCard(title = stringResource(R.string.section_plan), contentPadding = PaddingValues(vertical = 8.dp)) {
+                    if (book.personal) {
+                        NavRow(Icons.Rounded.DonutLarge, stringResource(R.string.budget_title), stringResource(R.string.budget_desc), tag = "nav_budget") { nav.navigate(Routes.BUDGET) }
+                        RowDivider()
+                    }
+                    NavRow(Icons.Rounded.EventRepeat, stringResource(R.string.bills_title), stringResource(R.string.bills_desc), tag = "nav_bills") { nav.navigate(Routes.BILLS) }
+                }
+            }
+            item {
                 SectionCard(title = stringResource(R.string.section_backup), contentPadding = PaddingValues(vertical = 8.dp)) {
                     NavRow(
                         Icons.Rounded.CloudSync,
                         stringResource(R.string.online_backup_sync),
                         stringResource(R.string.logged_in_as, auth?.email.orEmpty()),
                     ) { nav.navigate(Routes.ACCOUNT) }
+                    RowDivider()
+                    RestoreBackupRow()
                 }
             }
             item {
@@ -129,8 +159,22 @@ fun MoreScreen(nav: NavHostController) {
                     NavRow(Icons.Rounded.Language, stringResource(R.string.language), if (bengali) "বাংলা" else "English") { showLanguage = true }
                     RowDivider()
                     NavRow(
+                        Icons.Rounded.Category,
+                        stringResource(if (book.personal) R.string.lists_title else R.string.lists_title_shop),
+                        stringResource(R.string.lists_desc),
+                        tag = "nav_lists",
+                    ) { nav.navigate(Routes.LISTS) }
+                    RowDivider()
+                    NavRow(
+                        Icons.Rounded.Lock,
+                        stringResource(R.string.lock_title),
+                        stringResource(if (lock.on) R.string.lock_is_on else R.string.lock_is_off),
+                        tag = "nav_lock",
+                    ) { nav.navigate(Routes.APP_LOCK) }
+                    RowDivider()
+                    NavRow(
                         Icons.Rounded.Notifications,
-                        stringResource(R.string.due_reminders),
+                        stringResource(if (book.personal) R.string.due_reminders_personal else R.string.due_reminders),
                         stringResource(R.string.due_reminders_desc),
                         trailing = {
                             Switch(checked = reminders, onCheckedChange = { on ->
@@ -141,6 +185,18 @@ fun MoreScreen(nav: NavHostController) {
                             })
                         },
                     ) { scope.launch { container.settings.setRemindersEnabled(!reminders) } }
+                    RowDivider()
+                    if (canAddWidget) {
+                        NavRow(Icons.Rounded.Widgets, stringResource(R.string.widget_add), stringResource(R.string.widget_desc), tag = "nav_widget") { QuickEntryWidget.add(context) }
+                        RowDivider()
+                    }
+                    NavRow(
+                        Icons.Rounded.BarChart,
+                        stringResource(R.string.usage_title),
+                        stringResource(R.string.usage_desc),
+                        trailing = { Switch(checked = usageOn, onCheckedChange = { on -> scope.launch { container.settings.setUsageEnabled(on) } }) },
+                        tag = "nav_usage",
+                    ) { scope.launch { container.settings.setUsageEnabled(!usageOn) } }
                 }
             }
             item {
@@ -174,8 +230,8 @@ fun MoreScreen(nav: NavHostController) {
                         }
                     }
                     RowDivider()
-                    NavRow(Icons.Rounded.Share, stringResource(R.string.share_app)) {
-                        Share.text(context, context.getString(R.string.share_app_text, Share.PLAY_URL))
+                    NavRow(Icons.Rounded.Share, stringResource(if (book.personal) R.string.share_app_personal else R.string.share_app)) {
+                        Share.text(context, context.getString(if (book.personal) R.string.share_app_text_personal else R.string.share_app_text, Share.PLAY_URL))
                     }
                     RowDivider()
                     NavRow(Icons.Rounded.Info, stringResource(R.string.app_version), BuildConfig.VERSION_NAME, trailing = {}) {

@@ -21,6 +21,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudDone
@@ -54,12 +55,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hisabbondhu.app.R
@@ -74,12 +77,17 @@ fun AppTopBar(
     subtitle: String? = null,
     containerColor: Color = MaterialTheme.colorScheme.surface,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
+    /** The title becomes a button with an arrow (choosing another book). */
+    onTitleClick: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     TopAppBar(
         title = {
-            Column {
-                Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge)
+            Column(if (onTitleClick == null) Modifier else Modifier.testTag("title_button").clickable(role = Role.Button, onClick = onTitleClick)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(title, Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge)
+                    if (onTitleClick != null) Icon(Icons.Rounded.ArrowDropDown, stringResource(R.string.books_switch))
+                }
                 if (subtitle != null) {
                     Text(
                         subtitle,
@@ -116,6 +124,7 @@ fun SectionCard(
     contentPadding: PaddingValues = PaddingValues(16.dp),
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val edgeToEdge = contentPadding.calculateLeftPadding(LayoutDirection.Ltr) == 0.dp
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
@@ -125,7 +134,8 @@ fun SectionCard(
         Column(Modifier.padding(contentPadding)) {
             if (title != null || action != null) {
                 Row(
-                    Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                    // Lists of rows run edge to edge; their title must not.
+                    Modifier.fillMaxWidth().padding(horizontal = if (edgeToEdge) 16.dp else 0.dp).padding(top = if (edgeToEdge) 8.dp else 0.dp, bottom = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (title != null) {

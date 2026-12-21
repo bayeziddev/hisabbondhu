@@ -22,12 +22,13 @@ import androidx.compose.ui.unit.dp
 import com.hisabbondhu.app.R
 import com.hisabbondhu.app.data.local.TxRow
 import com.hisabbondhu.app.domain.TxType
+import com.hisabbondhu.app.ui.categoryLabel
 import com.hisabbondhu.app.ui.color
 import com.hisabbondhu.app.ui.components.IconBadge
 import com.hisabbondhu.app.ui.date
-import com.hisabbondhu.app.ui.expenseCategoryRes
 import com.hisabbondhu.app.ui.icon
-import com.hisabbondhu.app.ui.labelRes
+import com.hisabbondhu.app.ui.label
+import com.hisabbondhu.app.ui.memberLabel
 import com.hisabbondhu.app.ui.money
 import com.hisabbondhu.app.ui.qty
 import com.hisabbondhu.app.ui.theme.LocalMoneyColors
@@ -38,11 +39,12 @@ import com.hisabbondhu.app.ui.unitRes
 @Composable
 fun TxListItem(row: TxRow, showDate: Boolean = true, onClick: () -> Unit) {
     val t = row.tx
-    val typeLabel = stringResource(t.type.labelRes())
+    val typeLabel = t.type.label()
+    val category = if (t.category != null || t.type == TxType.EXPENSE) categoryLabel(t.category) else null
     val title = when {
         row.partyName != null -> row.partyName
         row.productName != null -> row.productName
-        t.type == TxType.EXPENSE -> stringResource(expenseCategoryRes(t.category))
+        category != null -> category
         else -> typeLabel
     }
     val dateText = date(t.occurredAt)
@@ -50,6 +52,8 @@ fun TxListItem(row: TxRow, showDate: Boolean = true, onClick: () -> Unit) {
     val sub = buildList {
         add(typeLabel)
         if (row.partyName != null && row.productName != null) add(row.productName)
+        if (row.partyName != null && category != null) add(category)
+        t.member?.let { add(memberLabel(it)) }
         add(if (showDate) "$dateText • $timeText" else timeText)
     }.joinToString(" • ")
     val amountText = when (t.type) {

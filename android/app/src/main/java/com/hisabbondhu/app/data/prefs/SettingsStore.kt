@@ -2,21 +2,30 @@ package com.hisabbondhu.app.data.prefs
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.hisabbondhu.app.core.Dates
 import com.hisabbondhu.app.core.newId
+import com.hisabbondhu.app.data.remote.AppJson
 import com.hisabbondhu.app.data.remote.TokenStore
+import com.hisabbondhu.app.domain.BookKind
+import com.hisabbondhu.app.domain.BookRole
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "hisab_settings")
 
+@Serializable
 data class BusinessProfile(
     val id: String,
     val name: String,
@@ -26,6 +35,10 @@ data class BusinessProfile(
     val type: String,
     val openingCashPaisa: Long,
     val updatedAt: Long,
+    /** [BookKind.key]: shop, personal or mess. */
+    val kind: String = BookKind.SHOP.key,
+    /** [com.hisabbondhu.app.domain.BookConfig] as JSON; null = nothing changed yet. */
+    val config: String? = null,
 )
 
 data class AuthState(
@@ -47,7 +60,39 @@ data class SyncInfo(
     val lastError: String? = null,
 )
 
-data class SyncCursors(val parties: Long = 0, val products: Long = 0, val transactions: Long = 0)
+/** App lock of this phone. [pin] is a salted hash (null = lock off). */
+data class LockSettings(val pin: String? = null, val biometric: Boolean = false, val fails: Int = 0, val waitUntil: Long = 0) {
+    val on: Boolean get() = pin != null
+}
+
+@Serializable
+data class SyncCursors(val parties: Long = 0, val products: Long = 0, val transactions: Long = 0, val meals: Long = 0)
+
+/** One book on this phone. Its entries are in a database file of their own, so two books can never mix. */
+@Serializable
+data class BookSlot(
+    val profile: BusinessProfile,
+    /** Name of the database file. It never changes, not even when the server gives the book another id. */
+    val file: String = MAIN_FILE,
+    val addedAt: Long = 0,
+    /** The server knows this book. */
+    val linked: Boolean = false,
+    /** The profile was changed here and not sent yet. */
+    val dirty: Boolean = false,
+    val cursors: SyncCursors = SyncCursors(),
+    /** [com.hisabbondhu.app.domain.BookRole.key]. Own books: owner; a mess somebody else manages: viewer or cashier. */
+    val role: String = BookRole.OWNER.key,
+    /** Mess: the member (party) this account is. */
+    val me: String? = null,
+) {
+    val own: Boolean get() = role == BookRole.OWNER.key
+
+    companion object {
+        /** The first book, and the only one before version 1.2. */
+        const val MAIN_FILE = "hisabbondhu.db"
+        fun fileFor(bookId: String) = "hisabbondhu-$bookId.db"
+    }
+}
 
 class SettingsStore(private val context: Context) : TokenStore {
     private object K {
@@ -62,9 +107,18 @@ class SettingsStore(private val context: Context) : TokenStore {
         val bizAddress = stringPreferencesKey("biz_address")
         val bizType = stringPreferencesKey("biz_type")
         val bizOpeningCash = longPreferencesKey("biz_opening_cash")
+        val bizKind = stringPreferencesKey("biz_kind")
+        val bizConfig = stringPreferencesKey("biz_config")
         val bizUpdatedAt = longPreferencesKey("biz_updated_at")
         val bizDirty = booleanPreferencesKey("biz_dirty")
         val bizLinked = booleanPreferencesKey("biz_linked")
+        val bizFile = stringPreferencesKey("biz_file")
+        val bizAddedAt = longPreferencesKey("biz_added_at")
+        val bizRole = stringPreferencesKey("biz_role")
+        val bizMe = stringPreferencesKey("biz_me")
+
+        /** The books that are not open, as JSON. The open one is in the biz_ and cursor_ keys. */
+        val otherBooks = stringPreferencesKey("other_books")
 
         val userId = stringPreferencesKey("auth_user_id")
         val userEmail = stringPreferencesKey("auth_email")
@@ -80,12 +134,24 @@ class SettingsStore(private val context: Context) : TokenStore {
         val cursorParties = longPreferencesKey("cursor_parties")
         val cursorProducts = longPreferencesKey("cursor_products")
         val cursorTx = longPreferencesKey("cursor_tx")
+        val cursorMeals = longPreferencesKey("cursor_meals")
+
+        val lockPin = stringPreferencesKey("lock_pin")
+        val lockBiometric = booleanPreferencesKey("lock_biometric")
+        val lockFails = intPreferencesKey("lock_fails")
+        val lockWaitUntil = longPreferencesKey("lock_wait_until")
+
+        val usageEnabled = booleanPreferencesKey("usage_enabled")
+        val usageCounts = stringPreferencesKey("usage_counts")
+        val usageActiveDay = stringPreferencesKey("usage_active_day")
+        val usageSentDay = stringPreferencesKey("usage_sent_day")
 
         val remindersEnabled = booleanPreferencesKey("reminders_enabled")
         val reviewAskedAt = longPreferencesKey("review_asked_at")
         val messageSignature = stringPreferencesKey("message_signature")
         val referralFromInstall = stringPreferencesKey("referral_from_install")
         val referralRetry = stringPreferencesKey("referral_retry")
+        val messFromInstall = stringPreferencesKey("mess_from_install")
         val installReferrerChecked = booleanPreferencesKey("install_referrer_checked")
     }
 
@@ -94,9 +160,11 @@ class SettingsStore(private val context: Context) : TokenStore {
     val onboardingDone: Flow<Boolean> = data.map { it[K.onboardingDone] ?: false }.distinctUntilChanged()
     val languageChosen: Flow<Boolean> = data.map { it[K.languageChosen] ?: false }.distinctUntilChanged()
 
-    val business: Flow<BusinessProfile?> = data.map { p ->
-        val id = p[K.bizId] ?: return@map null
-        BusinessProfile(
+    val business: Flow<BusinessProfile?> = data.map(::readBusiness).distinctUntilChanged()
+
+    private fun readBusiness(p: Preferences): BusinessProfile? {
+        val id = p[K.bizId] ?: return null
+        return BusinessProfile(
             id = id,
             name = p[K.bizName].orEmpty(),
             ownerName = p[K.bizOwner].orEmpty(),
@@ -105,8 +173,106 @@ class SettingsStore(private val context: Context) : TokenStore {
             type = p[K.bizType] ?: "general_store",
             openingCashPaisa = p[K.bizOpeningCash] ?: 0L,
             updatedAt = p[K.bizUpdatedAt] ?: 0L,
+            kind = p[K.bizKind] ?: BookKind.SHOP.key,
+            config = p[K.bizConfig],
         )
-    }.distinctUntilChanged()
+    }
+
+    /** Every book on this phone, the oldest first. */
+    val books: Flow<List<BookSlot>> = data.map(::readBooks).distinctUntilChanged()
+
+    /** The open book; null before the first one is made. */
+    val openBook: Flow<BookSlot?> = data.map(::readOpen).distinctUntilChanged()
+
+    suspend fun allBooks(): List<BookSlot> = books.first()
+
+    suspend fun book(file: String): BookSlot? = allBooks().firstOrNull { it.file == file }
+
+    suspend fun openFile(): String = data.first()[K.bizFile] ?: BookSlot.MAIN_FILE
+
+    private fun readOpen(p: Preferences): BookSlot? = readBusiness(p)?.let {
+        BookSlot(
+            profile = it,
+            file = p[K.bizFile] ?: BookSlot.MAIN_FILE,
+            addedAt = p[K.bizAddedAt] ?: 0,
+            linked = p[K.bizLinked] ?: false,
+            dirty = p[K.bizDirty] ?: false,
+            cursors = SyncCursors(p[K.cursorParties] ?: 0, p[K.cursorProducts] ?: 0, p[K.cursorTx] ?: 0, p[K.cursorMeals] ?: 0),
+            role = p[K.bizRole] ?: BookRole.OWNER.key,
+            me = p[K.bizMe],
+        )
+    }
+
+    private fun readOthers(p: Preferences): List<BookSlot> =
+        p[K.otherBooks]?.let { runCatching { AppJson.decodeFromString<List<BookSlot>>(it) }.getOrNull() }.orEmpty()
+
+    private fun readBooks(p: Preferences): List<BookSlot> = (listOfNotNull(readOpen(p)) + readOthers(p)).sortedBy { it.addedAt }
+
+    private fun MutablePreferences.writeOpen(slot: BookSlot) {
+        writeBusiness(slot.profile, slot.dirty)
+        this[K.bizFile] = slot.file
+        this[K.bizAddedAt] = slot.addedAt
+        this[K.bizLinked] = slot.linked
+        this[K.cursorParties] = slot.cursors.parties
+        this[K.cursorProducts] = slot.cursors.products
+        this[K.cursorTx] = slot.cursors.transactions
+        this[K.cursorMeals] = slot.cursors.meals
+        this[K.bizRole] = slot.role
+        if (slot.me == null) remove(K.bizMe) else this[K.bizMe] = slot.me
+    }
+
+    private fun MutablePreferences.writeOthers(slots: List<BookSlot>) {
+        if (slots.isEmpty()) remove(K.otherBooks) else this[K.otherBooks] = AppJson.encodeToString(slots)
+    }
+
+    /** Changes one book, open or not, in one step. */
+    suspend fun updateBook(file: String, change: (BookSlot) -> BookSlot) {
+        context.dataStore.edit { p ->
+            val open = readOpen(p)
+            if (open?.file == file) p.writeOpen(change(open))
+            else p.writeOthers(readOthers(p).map { if (it.file == file) change(it) else it })
+        }
+    }
+
+    suspend fun switchTo(file: String) {
+        context.dataStore.edit { p ->
+            val others = readOthers(p)
+            val next = others.firstOrNull { it.file == file } ?: return@edit
+            p.writeOthers(others - next + listOfNotNull(readOpen(p)))
+            p.writeOpen(next)
+        }
+    }
+
+    /** A book that is already here (same id) is left alone. */
+    suspend fun addBook(slot: BookSlot, open: Boolean) {
+        context.dataStore.edit { p ->
+            val books = readBooks(p)
+            if (books.any { it.profile.id == slot.profile.id || it.file == slot.file }) return@edit
+            val new = slot.copy(addedAt = maxOf(slot.addedAt, (books.maxOfOrNull { it.addedAt } ?: 0) + 1))
+            val old = readOpen(p)
+            if (open || old == null) {
+                p.writeOthers(readOthers(p) + listOfNotNull(old))
+                p.writeOpen(new)
+            } else {
+                p.writeOthers(readOthers(p) + new)
+            }
+        }
+    }
+
+    /** Takes a book off this phone; if it was open, the oldest other one opens. The last one stays (false). */
+    suspend fun removeBook(file: String): Boolean {
+        var removed = false
+        context.dataStore.edit { p ->
+            val books = readBooks(p)
+            if (books.size < 2 || books.none { it.file == file }) return@edit
+            val left = books.filter { it.file != file }
+            val open = left.firstOrNull { it.file == readOpen(p)?.file } ?: left.first()
+            p.writeOthers(left - open)
+            p.writeOpen(open)
+            removed = true
+        }
+        return removed
+    }
 
     val auth: Flow<AuthState> = data.map { p ->
         AuthState(
@@ -123,6 +289,73 @@ class SettingsStore(private val context: Context) : TokenStore {
     val syncInfo: Flow<SyncInfo> = data.map { SyncInfo(it[K.lastSyncAt], it[K.lastSyncError]) }.distinctUntilChanged()
 
     val remindersEnabled: Flow<Boolean> = data.map { it[K.remindersEnabled] ?: true }.distinctUntilChanged()
+
+    /** Sending anonymous usage totals and crash reports (see UsageStats). */
+    val usageEnabled: Flow<Boolean> = data.map { it[K.usageEnabled] ?: true }.distinctUntilChanged()
+
+    suspend fun setUsageEnabled(on: Boolean) = context.dataStore.edit { it[K.usageEnabled] = on }
+
+    suspend fun usage(): Map<String, Int> = readUsage(data.first())
+
+    suspend fun addUsage(counts: Map<String, Int>) = context.dataStore.edit { it.changeUsage(counts, 1) }
+
+    suspend fun usageSentDay(): String? = data.first()[K.usageSentDay]
+
+    /** Takes away what was sent; something counted meanwhile stays for the next time. */
+    suspend fun usageSent(counts: Map<String, Int>, day: String) = context.dataStore.edit {
+        it.changeUsage(counts, -1)
+        it[K.usageSentDay] = day
+    }
+
+    suspend fun clearUsage() = context.dataStore.edit { it.remove(K.usageCounts) }
+
+    /** true the first time it is asked on [day]. */
+    suspend fun markActiveDay(day: String): Boolean {
+        var first = false
+        context.dataStore.edit {
+            first = it[K.usageActiveDay] != day
+            it[K.usageActiveDay] = day
+        }
+        return first
+    }
+
+    private fun readUsage(p: Preferences): Map<String, Int> =
+        p[K.usageCounts]?.let { runCatching { AppJson.decodeFromString<Map<String, Int>>(it) }.getOrNull() }.orEmpty()
+
+    private fun MutablePreferences.changeUsage(counts: Map<String, Int>, sign: Int) {
+        val all = readUsage(this).toMutableMap()
+        counts.forEach { (name, n) -> all[name] = (all[name] ?: 0) + n * sign }
+        this[K.usageCounts] = AppJson.encodeToString(all.filterValues { it > 0 })
+    }
+
+    val lock: Flow<LockSettings> = data.map {
+        LockSettings(it[K.lockPin], it[K.lockBiometric] ?: false, it[K.lockFails] ?: 0, it[K.lockWaitUntil] ?: 0L)
+    }.distinctUntilChanged()
+
+    suspend fun setLockPin(hash: String) = context.dataStore.edit {
+        it[K.lockPin] = hash
+        it.remove(K.lockFails); it.remove(K.lockWaitUntil)
+    }
+
+    suspend fun setLockBiometric(on: Boolean) = context.dataStore.edit { it[K.lockBiometric] = on }
+
+    suspend fun setLockTries(fails: Int, waitUntil: Long) = context.dataStore.edit {
+        it[K.lockFails] = fails
+        it[K.lockWaitUntil] = waitUntil
+    }
+
+    suspend fun clearLock() = context.dataStore.edit { it.removeLock() }
+
+    /** Forgotten PIN: the lock and the session go in one step, so the app is never open without either. Data stays. */
+    suspend fun clearLockAndSession() = context.dataStore.edit {
+        it.removeLock()
+        it.remove(K.accessToken); it.remove(K.refreshToken)
+        it.remove(K.lastSyncError)
+    }
+
+    private fun MutablePreferences.removeLock() {
+        remove(K.lockPin); remove(K.lockBiometric); remove(K.lockFails); remove(K.lockWaitUntil)
+    }
 
     suspend fun setLanguageChosen() = context.dataStore.edit { it[K.languageChosen] = true }
 
@@ -145,23 +378,30 @@ class SettingsStore(private val context: Context) : TokenStore {
     suspend fun currentBusiness(): BusinessProfile? = business.first()
 
     suspend fun saveBusiness(profile: BusinessProfile, dirty: Boolean) {
-        context.dataStore.edit {
-            it[K.bizId] = profile.id
-            it[K.bizName] = profile.name
-            it[K.bizOwner] = profile.ownerName
-            it[K.bizPhone] = profile.phone
-            it[K.bizAddress] = profile.address
-            it[K.bizType] = profile.type
-            it[K.bizOpeningCash] = profile.openingCashPaisa
-            it[K.bizUpdatedAt] = profile.updatedAt
-            it[K.bizDirty] = dirty
+        context.dataStore.edit { it.writeBusiness(profile, dirty) }
+    }
+
+    /** Changes the profile in one step (two quick changes cannot overwrite each other). [change] returns null to keep it. */
+    suspend fun updateBusiness(change: (BusinessProfile) -> BusinessProfile?) {
+        context.dataStore.edit { p ->
+            val old = readBusiness(p) ?: return@edit
+            val new = change(old) ?: return@edit
+            p.writeBusiness(new.copy(updatedAt = maxOf(Dates.now(), old.updatedAt + 1)), dirty = true)
         }
     }
 
-    suspend fun isBusinessDirty(): Boolean = data.first()[K.bizDirty] ?: false
-
-    suspend fun clearBusinessDirty(updatedAt: Long) {
-        context.dataStore.edit { if ((it[K.bizUpdatedAt] ?: 0L) == updatedAt) it[K.bizDirty] = false }
+    private fun MutablePreferences.writeBusiness(profile: BusinessProfile, dirty: Boolean) {
+        this[K.bizId] = profile.id
+        this[K.bizName] = profile.name
+        this[K.bizOwner] = profile.ownerName
+        this[K.bizPhone] = profile.phone
+        this[K.bizAddress] = profile.address
+        this[K.bizType] = profile.type
+        this[K.bizOpeningCash] = profile.openingCashPaisa
+        this[K.bizKind] = profile.kind
+        if (profile.config == null) remove(K.bizConfig) else this[K.bizConfig] = profile.config
+        this[K.bizUpdatedAt] = profile.updatedAt
+        this[K.bizDirty] = dirty
     }
 
     suspend fun currentAuth(): AuthState = auth.first()
@@ -193,8 +433,6 @@ class SettingsStore(private val context: Context) : TokenStore {
     /** The account that owns the data currently on this phone (survives session expiry). */
     suspend fun dataOwner(): String? = data.first()[K.dataOwner]
 
-    suspend fun isBusinessLinked(): Boolean = data.first()[K.bizLinked] ?: false
-
     suspend fun setBusinessLinked(linked: Boolean) = context.dataStore.edit { it[K.bizLinked] = linked }
 
     override suspend fun tokens(): Pair<String?, String>? = currentAuth().let { a -> a.refreshToken?.let { a.accessToken to it } }
@@ -221,19 +459,6 @@ class SettingsStore(private val context: Context) : TokenStore {
         }
     }
 
-    suspend fun cursors(): SyncCursors {
-        val p = data.first()
-        return SyncCursors(p[K.cursorParties] ?: 0, p[K.cursorProducts] ?: 0, p[K.cursorTx] ?: 0)
-    }
-
-    suspend fun saveCursors(c: SyncCursors) {
-        context.dataStore.edit {
-            it[K.cursorParties] = c.parties
-            it[K.cursorProducts] = c.products
-            it[K.cursorTx] = c.transactions
-        }
-    }
-
     suspend fun setSyncResult(at: Long?, error: String?) {
         context.dataStore.edit {
             if (at != null) it[K.lastSyncAt] = at
@@ -245,6 +470,13 @@ class SettingsStore(private val context: Context) : TokenStore {
     suspend fun referralFromInstall(): String? = data.first()[K.referralFromInstall]
 
     suspend fun setReferralFromInstall(code: String) = context.dataStore.edit { it[K.referralFromInstall] = code }
+
+    /** Mess code from an invitation link; forgotten once it is used or put away. */
+    val messFromInstall: Flow<String?> = data.map { it[K.messFromInstall] }.distinctUntilChanged()
+
+    suspend fun setMessFromInstall(code: String?) = context.dataStore.edit {
+        if (code == null) it.remove(K.messFromInstall) else it[K.messFromInstall] = code
+    }
 
     /** A code the user entered while offline; applied once the phone is online. */
     suspend fun referralRetry(): String? = data.first()[K.referralRetry]
@@ -266,9 +498,11 @@ class SettingsStore(private val context: Context) : TokenStore {
             val lang = prefs[K.languageChosen]
             val referrerRead = prefs[K.installReferrerChecked]
             val reviewAsked = prefs[K.reviewAskedAt]
+            val usageOn = prefs[K.usageEnabled]
             prefs.clear()
             if (keepLanguage && lang != null) prefs[K.languageChosen] = lang
             if (referrerRead != null) prefs[K.installReferrerChecked] = referrerRead
+            if (usageOn != null) prefs[K.usageEnabled] = usageOn
             if (reviewAsked != null) prefs[K.reviewAskedAt] = reviewAsked
         }
     }

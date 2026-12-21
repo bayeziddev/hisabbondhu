@@ -37,6 +37,16 @@ export async function requireMember(db: D1Database, businessId: string, userId: 
   return row.role;
 }
 
+/** Like [requireMember], with the member (party) the user is in a mess. */
+export async function membership(db: D1Database, businessId: string, userId: string): Promise<{ role: string; party_id: string | null }> {
+  const row = await db
+    .prepare('SELECT role, party_id FROM business_members WHERE business_id = ? AND user_id = ?')
+    .bind(businessId, userId)
+    .first<{ role: string; party_id: string | null }>();
+  if (!row) fail(404, 'business_not_found');
+  return row;
+}
+
 export async function audit(db: D1Database, action: string, opts: { businessId?: string | null; userId?: string | null; detail?: string; ip?: string }) {
   await db
     .prepare('INSERT INTO audit_logs (business_id, user_id, action, detail, ip, created_at) VALUES (?, ?, ?, ?, ?, ?)')

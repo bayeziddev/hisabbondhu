@@ -20,15 +20,16 @@ export async function snapshotBusiness(env: Env, businessId: string): Promise<vo
   const db = env.DB;
   const biz = await db.prepare('SELECT * FROM businesses WHERE id = ?').bind(businessId).first();
   if (!biz) return;
-  const [parties, products, txs] = await db.batch([
+  const [parties, products, txs, meals] = await db.batch([
     db.prepare('SELECT * FROM parties WHERE business_id = ?').bind(businessId),
     db.prepare('SELECT * FROM products WHERE business_id = ?').bind(businessId),
     db.prepare('SELECT * FROM transactions WHERE business_id = ?').bind(businessId),
+    db.prepare('SELECT * FROM meals WHERE business_id = ?').bind(businessId),
   ]);
   const day = new Date().toISOString().slice(0, 10);
   await env.FILES!.put(
     `b/${businessId}/snapshots/${day}.json`,
-    JSON.stringify({ business: biz, parties: parties.results, products: products.results, transactions: txs.results }),
+    JSON.stringify({ business: biz, parties: parties.results, products: products.results, transactions: txs.results, meals: meals.results }),
     { httpMetadata: { contentType: 'application/json' } },
   );
   const list = await env.FILES!.list({ prefix: `b/${businessId}/snapshots/` });
@@ -48,12 +49,15 @@ export async function runJob(env: Env, job: Job): Promise<void> {
 /** Daily maintenance (cron). */
 export async function dailyMaintenance(env: Env): Promise<void> {
   const t = Date.now();
+  const daysAgo = (n: number) => new Date(t - n * 24 * 3600_000).toISOString().slice(0, 10);
   await env.DB.batch([
     env.DB.prepare('DELETE FROM otp_codes WHERE created_at < ?').bind(t - 24 * 3600_000),
     env.DB.prepare('DELETE FROM sessions WHERE (revoked_at IS NOT NULL AND revoked_at < ?) OR expires_at < ?')
       .bind(t - 30 * 24 * 3600_000, t - 30 * 24 * 3600_000),
     env.DB.prepare('DELETE FROM audit_logs WHERE created_at < ?').bind(t - 365 * 24 * 3600_000),
     env.DB.prepare("DELETE FROM support_messages WHERE created_at < ? AND status != 'open'").bind(t - 2 * 365 * 24 * 3600_000),
+    env.DB.prepare('DELETE FROM app_events WHERE day < ?').bind(daysAgo(400)),
+    env.DB.prepare('DELETE FROM app_crashes WHERE last_day < ?').bind(daysAgo(180)),
   ]);
 
   await sweepReferrals(env);

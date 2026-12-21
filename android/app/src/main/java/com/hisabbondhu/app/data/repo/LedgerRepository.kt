@@ -8,7 +8,10 @@ import com.hisabbondhu.app.data.local.AppDatabase
 import com.hisabbondhu.app.data.local.PartyEntity
 import com.hisabbondhu.app.data.local.ProductEntity
 import com.hisabbondhu.app.data.local.TxEntity
+import com.hisabbondhu.app.data.prefs.BookSlot
 import com.hisabbondhu.app.data.prefs.SettingsStore
+import com.hisabbondhu.app.domain.BookConfig
+import com.hisabbondhu.app.domain.BookKind
 import com.hisabbondhu.app.domain.Ledger
 import com.hisabbondhu.app.domain.PartyType
 import com.hisabbondhu.app.domain.PayMethod
@@ -29,11 +32,15 @@ data class TxDraft(
     val category: String? = null,
     val note: String? = null,
     val occurredAt: Long = Dates.now(),
+    /** Personal books: who it was for. */
+    val member: String? = null,
+    /** Mess: who shares an expense. */
+    val split: String? = null,
 )
 
 /** Validation failure with a machine-readable reason that the UI maps to a Bangla message. */
 class LedgerValidationException(val reason: Reason) : IllegalArgumentException(reason.name) {
-    enum class Reason { AMOUNT_REQUIRED, PAID_TOO_HIGH, PARTY_REQUIRED, PRODUCT_REQUIRED, QTY_REQUIRED, AMOUNT_TOO_LARGE, ALREADY_REVERSED, NOT_FOUND }
+    enum class Reason { AMOUNT_REQUIRED, PAID_TOO_HIGH, PARTY_REQUIRED, PRODUCT_REQUIRED, QTY_REQUIRED, AMOUNT_TOO_LARGE, ALREADY_REVERSED, NOT_FOUND, MONTH_CLOSED }
 }
 
 /**
@@ -45,9 +52,19 @@ fun reversalId(originalId: String): String = UUID.nameUUIDFromBytes("reversal:$o
 class LedgerRepository(
     private val db: AppDatabase,
     private val settings: SettingsStore,
+    /** The book of [db]. */
+    private val file: String = BookSlot.MAIN_FILE,
     private val onLocalChange: () -> Unit,
 ) {
     private val dao = db.dao()
+
+    /** Mess: a closed month stays as everybody has seen it. */
+    private suspend fun checkOpen(at: Long) {
+        val slot = settings.book(file) ?: return
+        if (slot.profile.kind == BookKind.MESS.key && at < BookConfig.parse(slot.profile.config).mess.openFrom()) {
+            throw LedgerValidationException(LedgerValidationException.Reason.MONTH_CLOSED)
+        }
+    }
 
     // ---- Reads (Room Flows re-emit automatically after every write) ----
     fun parties(type: PartyType) = dao.observeParties(type)
@@ -71,6 +88,9 @@ class LedgerRepository(
     fun methodTotals(from: Long, to: Long) = dao.observeMethodTotals(from, to)
     fun balanceByMethod() = dao.observeBalanceByMethod()
     fun expenseByCategory(from: Long, to: Long) = dao.observeExpenseByCategory(from, to)
+    fun spending(from: Long, to: Long) = dao.observeSpending(from, to)
+    fun incomeByCategory(from: Long, to: Long) = dao.observeIncomeByCategory(from, to)
+    suspend fun hasEntries(): Boolean = dao.entryCount() > 0
     fun dueTotals() = dao.observeDueTotals()
     fun lowStockCount() = dao.observeLowStockCount()
     fun stockValue() = dao.observeStockValue()
@@ -102,6 +122,7 @@ class LedgerRepository(
             deleted = false,
             deviceId = settings.deviceId(),
             syncState = SyncState.PENDING,
+            extra = existing?.extra,
         )
         dao.upsertParty(entity)
         onLocalChange()
@@ -192,7 +213,9 @@ class LedgerRepository(
         if (drafts.sumOf { it.totalPaisa } > Limits.MAX_PAISA) {
             throw LedgerValidationException(LedgerValidationException.Reason.AMOUNT_TOO_LARGE)
         }
+        drafts.forEach { checkOpen(it.occurredAt) }
         val now = Dates.now()
+        val author = settings.book(file)?.me
         val memoId = if (drafts.size > 1) newId() else null
         val deviceId = settings.deviceId()
         val rows = drafts.mapIndexed { i, draft ->
@@ -216,6 +239,9 @@ class LedgerRepository(
                 deviceId = deviceId,
                 reversalOf = null,
                 memoId = memoId,
+                member = draft.member,
+                split = draft.split,
+                author = author,
             )
         }
         dao.insertAllTx(rows)
@@ -226,6 +252,8 @@ class LedgerRepository(
     /** Cancels an entry — with every product of its memo — by appending mirror rows with negated amounts (audit-safe). */
     suspend fun reverseTransaction(id: String) {
         val deviceId = settings.deviceId()
+        val author = settings.book(file)?.me
+        dao.getTx(id)?.let { checkOpen(it.occurredAt) }
         db.withTransaction {
             val original = dao.getTx(id)
                 ?: throw LedgerValidationException(LedgerValidationException.Reason.NOT_FOUND)
@@ -247,6 +275,7 @@ class LedgerRepository(
                         deviceId = deviceId,
                         reversalOf = it.id,
                         syncState = SyncState.PENDING,
+                        author = author,
                     )
                 },
             )
