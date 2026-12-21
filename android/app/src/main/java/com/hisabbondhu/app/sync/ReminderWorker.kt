@@ -39,7 +39,8 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
             val kind = BookKind.of(slot.profile.kind)
             val from = NotifiedBook(index, slot.file, slot.profile.name.takeIf { books.size > 1 && !hideAmounts })
             val bills = BookConfig.parse(slot.profile.config).bills.filter { it.remindOn(today) }.sortedBy { it.dueDate }
-            if (bills.isNotEmpty()) Notifications.showBills(applicationContext, bills, hideAmounts, from)
+            if (bills.isNotEmpty() && slot.own) Notifications.showBills(applicationContext, bills, hideAmounts, from)
+            if (kind == BookKind.MESS) return@forEachIndexed // members have no date to pay on
             val due = container.database(slot.file).dao().dueReminders(endOfToday).let { list ->
                 if (kind == BookKind.PERSONAL) list.filter { it.receivablePaisa != 0L }
                 else list.filter { it.party.type == PartyType.CUSTOMER && it.receivablePaisa > 0 }

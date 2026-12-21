@@ -4,6 +4,8 @@ import com.hisabbondhu.app.data.prefs.SettingsStore
 import com.hisabbondhu.app.domain.BillItem
 import com.hisabbondhu.app.domain.BookConfig
 import com.hisabbondhu.app.domain.BookList
+import com.hisabbondhu.app.domain.MessRules
+import kotlinx.coroutines.flow.first
 
 /** Changes the owner's own lists (categories, family members), budgets and monthly bills. They live in the book's profile and sync with it. */
 class BookRepository(private val settings: SettingsStore, private val onLocalChange: () -> Unit) {
@@ -16,6 +18,8 @@ class BookRepository(private val settings: SettingsStore, private val onLocalCha
 
     suspend fun setHidden(list: BookList, key: String, hidden: Boolean) { edit { it.setHidden(list, key, hidden) } }
 
+    suspend fun setMess(change: (MessRules) -> MessRules) { edit { it.copy(mess = change(it.mess)) } }
+
     suspend fun setBudget(key: String?, paisa: Long) { edit { it.setBudget(key, paisa) } }
 
     /** false when it has no name or there are too many. */
@@ -27,6 +31,7 @@ class BookRepository(private val settings: SettingsStore, private val onLocalCha
     suspend fun billDone(id: String) { edit { it.billDone(id) } }
 
     private suspend fun edit(change: (BookConfig) -> BookConfig?): Boolean {
+        if (settings.openBook.first()?.own != true) return false // only the manager changes the rules of a mess
         var done = false
         settings.updateBusiness { biz ->
             val next = change(BookConfig.parse(biz.config))

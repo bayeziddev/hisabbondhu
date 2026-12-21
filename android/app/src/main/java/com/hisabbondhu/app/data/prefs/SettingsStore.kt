@@ -152,6 +152,7 @@ class SettingsStore(private val context: Context) : TokenStore {
         val referralFromInstall = stringPreferencesKey("referral_from_install")
         val referralRetry = stringPreferencesKey("referral_retry")
         val messFromInstall = stringPreferencesKey("mess_from_install")
+        val messWaiting = booleanPreferencesKey("mess_waiting")
         val installReferrerChecked = booleanPreferencesKey("install_referrer_checked")
     }
 
@@ -477,6 +478,11 @@ class SettingsStore(private val context: Context) : TokenStore {
     suspend fun setMessFromInstall(code: String?) = context.dataStore.edit {
         if (code == null) it.remove(K.messFromInstall) else it[K.messFromInstall] = code
     }
+
+    /** Asked to join a mess and not let in yet: every sync looks whether the mess is there now. */
+    suspend fun messWaiting(): Boolean = data.first()[K.messWaiting] ?: false
+
+    suspend fun setMessWaiting(waiting: Boolean) = context.dataStore.edit { it[K.messWaiting] = waiting }
 
     /** A code the user entered while offline; applied once the phone is online. */
     suspend fun referralRetry(): String? = data.first()[K.referralRetry]

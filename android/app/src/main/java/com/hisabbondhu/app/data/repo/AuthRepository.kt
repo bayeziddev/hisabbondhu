@@ -67,6 +67,7 @@ class AuthRepository(
                 settings.setOnboardingDone()
             }
             syncEngine.addMissing(remote)
+            if (settings.allBooks().isNotEmpty()) settings.setOnboardingDone() // somebody else's mess is a book too
             settings.allBooks().forEach { book -> settings.updateBook(book.file) { it.copy(cursors = SyncCursors()) } }
         }
         scheduler.schedulePeriodic() // a logout cancelled it
@@ -82,6 +83,10 @@ class AuthRepository(
     /** Creates the first book on the phone; the sync that follows gives it to the account (later if offline). */
     suspend fun createBusiness(profile: BusinessProfile) {
         settings.saveBusiness(profile, dirty = true)
+        if (profile.kind == BookKind.MESS.key) {
+            val file = settings.openFile()
+            MessRepository.addManager(databases[file], settings, file, settings.currentAuth())
+        }
         settings.setOnboardingDone()
         scheduler.requestSync(delaySeconds = 0)
     }

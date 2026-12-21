@@ -49,10 +49,14 @@ class QuickEntryWidget : AppWidgetProvider() {
             val book = (app.applicationContext as HisabApp).container.settings.currentBusiness()
             val kind = BookKind.of(book?.kind)
             val text = Notifications.localized(app)
-            val second = if (kind == BookKind.PERSONAL) TxType.CASH_IN else TxType.SALE
+            val second = when (kind) {
+                BookKind.PERSONAL -> TxType.CASH_IN
+                BookKind.MESS -> TxType.PAYMENT_IN
+                BookKind.SHOP -> TxType.SALE
+            }
             return RemoteViews(app.packageName, R.layout.widget_quick_entry).apply {
                 setTextViewText(R.id.widget_title, book?.name?.ifBlank { null } ?: text.getString(R.string.app_name))
-                setTextViewText(R.id.widget_expense_text, text.getString(TxType.EXPENSE.labelRes(kind)))
+                setTextViewText(R.id.widget_expense_text, text.getString(if (kind == BookKind.MESS) R.string.mess_bazar else TxType.EXPENSE.labelRes(kind)))
                 setTextViewText(R.id.widget_second_text, text.getString(second.labelRes(kind)))
                 setOnClickPendingIntent(R.id.widget_title, open(app, null))
                 setOnClickPendingIntent(R.id.widget_expense, open(app, TxType.EXPENSE))

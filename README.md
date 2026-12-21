@@ -116,18 +116,18 @@ money lent or borrowed. Works with no internet and syncs automatically when onli
 | `data/local/` | Room: `AppDatabase` (v4 + migrations), `BookDatabases` (one database file per book), `Entities` (parties, products, transactions, meals), `LedgerDao` |
 | `data/prefs/SettingsStore.kt` | DataStore: language, every book on the phone (`BookSlot`: profile incl. kind and lists, database file, sync cursors; role in a shared mess; one is open), auth tokens, reminders, app lock (hashed PIN), referral codes, last review request |
 | `data/remote/` | `HisabApi` (Retrofit endpoints), `Network` (OkHttp, auth, `apiErrorCode()`), `TokenAuthenticator` (token refresh; only a 401 from `/refresh` signs out), `dto/Dtos.kt` |
-| `data/repo/` | `AuthRepository`, `BooksRepository` (add, open, delete a book), `BookRepository` (own lists, budgets, monthly bills), `BackupRepository` (JSON backup file: write, check, restore what is missing), `AppLock` (PIN check, waiting after wrong PINs, 30-second rule), `UsageStats` (counts of used features and the last crash, sent once a day unless switched off), `LedgerRepository`, `SyncEngine` (push/pull of every book; finds books made or deleted on another phone), `ReferralRepository`, `Mappers` |
+| `data/repo/` | `AuthRepository`, `BooksRepository` (add, open, delete a book), `BookRepository` (own lists, budgets, monthly bills, mess rules), `MessRepository` (accounts of the open mess, meals, roles, requests, proposals), `BackupRepository` (JSON backup file: write, check, restore what is missing), `AppLock` (PIN check, waiting after wrong PINs, 30-second rule), `UsageStats` (counts of used features and the last crash, sent once a day unless switched off), `LedgerRepository`, `SyncEngine` (push/pull of every book; finds books made or deleted on another phone), `ReferralRepository`, `Mappers` |
 | `sync/` | `SyncWorker` (WorkManager sync), `SyncScheduler`, `ReminderWorker` (daily due reminders), `ConnectivityObserver` |
 | `ui/nav/AppNav.kt` | Navigation graph + `Routes`; `LockedAppRoot` shows the lock screen in place of the app |
 | `ui/screens/…` | Screens (see [routes](#screens-and-routes)) |
 | `ui/components/Components.kt` | Shared UI: `AppTopBar`, `SectionCard`, `NavRow`, `AmountField`, `ConfirmDialog`, `SyncChip`… |
 | `ui/BookUi.kt` | `LocalBook` and the words, category names and icons for the current book kind |
 | `ui/Labels.kt` | `num()`, `date()`, `money()` helpers (Bangla digits) |
-| `widget/QuickEntryWidget.kt` | Home screen widget: new expense / sale (or income) in the open book; never shows amounts |
+| `widget/QuickEntryWidget.kt` | Home screen widget: new expense / sale (or income; mess: bazar and deposit) in the open book; never shows amounts |
 | `ui/theme/` | Colours, typography, theme |
-| `util/` | `Share` (WhatsApp/SMS/email/Play links, **`PLAY_PACKAGE`**), `PdfStatement`, `PdfReceipt` (sale receipt), `PdfMonthReport` (personal month report), `Review` (Play In-App Review + when to ask), `Exporter` (Excel, CSV, backup JSON), `Xlsx` (small .xlsx writer), `Messages` (reminder texts), `InstallReferrer`, `ReferralCode`, `Biometric` (fingerprint/face prompt) |
+| `util/` | `Share` (WhatsApp/SMS/email/Play links, **`PLAY_PACKAGE`**), `PdfStatement`, `PdfReceipt` (sale receipt), `PdfMonthReport` (personal month report), `MessPdf` / `MessText` (mess month as PDF, picture or message, for everyone or one member), `Review` (Play In-App Review + when to ask), `Exporter` (Excel, CSV, backup JSON), `Xlsx` (small .xlsx writer), `Messages` (reminder texts), `InstallReferrer`, `ReferralCode`, `Biometric` (fingerprint/face prompt) |
 
-Other Android folders: `app/src/test/` (JVM tests: rules, token refresh, and with Robolectric the real Room database + upgrades from version 1, sale screen, receipt, personal book screens and month PDF, budget and bills, bill reminder, several books and their sync, home screen widget, backup file and restore, Excel file, app lock), `app/schemas/` (exported Room schemas — commit every new version), `app/src/androidTest/` (`ScreenshotTour`, `GuideTour` UI tours + `DemoData`),
+Other Android folders: `app/src/test/` (JVM tests: rules, token refresh, and with Robolectric the real Room database + upgrades from version 1, sale screen, receipt, personal book screens and month PDF, budget and bills, bill reminder, several books and their sync, mess accounts, screens and sync (joining, roles, handing over), home screen widget, backup file and restore, Excel file, app lock), `app/schemas/` (exported Room schemas — commit every new version), `app/src/androidTest/` (`ScreenshotTour`, `GuideTour` UI tours + `DemoData`),
 `tools/` (`strings_source.py` + `gen_strings.py`, `screenshot-tour.sh`, `guide-tour.sh`), `gradle/libs.versions.toml` (dependency versions).
 
 ---
@@ -287,12 +287,14 @@ One file per book: `hisabbondhu.db` (the first) and `hisabbondhu-<book id>.db`. 
 ### Screens and routes
 | Route (`Routes`) | Screen file |
 |---|---|
-| onboarding (before login) | `ui/screens/onboarding/` — `LanguageScreen`, `AuthScreen` (email code), `ProfileScreen` (name, mobile, referral code), `BusinessSetupScreen` (book kind: shop / personal; mess is shown as coming soon) |
-| `home` | `home/HomeScreen` (+ `HomeViewModel`); personal book: `home/PersonalHomeScreen` |
-| `parties` · `party/{id}` · `partyEdit?type&id` | `parties/PartiesScreen` · `PartyDetailScreen` · `PartyEditScreen` |
+| onboarding (before login) | `ui/screens/onboarding/` — `LanguageScreen`, `AuthScreen` (email code), `ProfileScreen` (name, mobile, referral code), `BusinessSetupScreen` (book kind: shop / personal / mess; a mess is new, or joined with a code) |
+| `home` | `home/HomeScreen` (+ `HomeViewModel`); personal book: `home/PersonalHomeScreen`; mess: `mess/MessHomeScreen` |
+| `parties` · `party/{id}` · `partyEdit?type&id` | `parties/PartiesScreen` · `PartyDetailScreen` · `PartyEditScreen`; mess: `mess/MembersScreen` (`MembersScreen`, `MemberScreen`, `MemberEditScreen`) |
 | `products` · `product/{id}` · `productEdit?id` | `products/ProductsScreen` · `ProductDetailScreen` · `ProductEditScreen` |
-| `txNew/{type}?partyId&productId&billId` · `tx/{id}` · `transactions` | `tx/TxEntryScreen` (+ `TxEntryViewModel`; several products, receipt after saving) · `TxDetailScreen` (whole memo, receipt PDF) · `TransactionsScreen` |
-| `reports` | `reports/ReportsScreen`; personal book: `reports/PersonalReportScreen` (month, categories, members, PDF) |
+| `txNew/{type}?partyId&productId&billId&category` · `tx/{id}` · `transactions` | `tx/TxEntryScreen` (+ `TxEntryViewModel`; several products, receipt after saving) · `TxDetailScreen` (whole memo, receipt PDF) · `TransactionsScreen`; mess: `mess/MessEntryScreen` (bazar, deposit, refund, other costs; a member sends a proposal) |
+| `meals` | `mess/MealsScreen` — one day, or the month as a table; meals off for several days, guests |
+| `messRules` | `mess/MessRulesScreen` — meal weights, start of the month, cutoff, join code, report |
+| `reports` | `reports/ReportsScreen`; personal book: `reports/PersonalReportScreen` (month, categories, members, PDF); mess: `mess/MessMonthScreen` (accounts of a month, close it, PDF, picture for the group, all months) |
 | `more` | `more/MoreScreen` (+ `RestoreBackup`: pick a backup file and add what is missing) |
 | `bookNew` | `BusinessSetupScreen` (new book). The list of books is `books/BooksSheet` (tap the name on the home page, or More) |
 | `lists` | `lists/ListsScreen` — own categories, income sources, family members (+ `CategoryComponents`) |

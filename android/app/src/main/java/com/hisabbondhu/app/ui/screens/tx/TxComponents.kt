@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import com.hisabbondhu.app.R
 import com.hisabbondhu.app.data.local.TxRow
 import com.hisabbondhu.app.domain.TxType
+import com.hisabbondhu.app.ui.LocalBook
 import com.hisabbondhu.app.ui.categoryLabel
 import com.hisabbondhu.app.ui.color
 import com.hisabbondhu.app.ui.components.IconBadge
@@ -40,6 +41,7 @@ import com.hisabbondhu.app.ui.unitRes
 fun TxListItem(row: TxRow, showDate: Boolean = true, onClick: () -> Unit) {
     val t = row.tx
     val typeLabel = t.type.label()
+    val mess = LocalBook.current.mess
     val category = if (t.category != null || t.type == TxType.EXPENSE) categoryLabel(t.category) else null
     val title = when {
         row.partyName != null -> row.partyName
@@ -53,7 +55,8 @@ fun TxListItem(row: TxRow, showDate: Boolean = true, onClick: () -> Unit) {
         add(typeLabel)
         if (row.partyName != null && row.productName != null) add(row.productName)
         if (row.partyName != null && category != null) add(category)
-        t.member?.let { add(memberLabel(it)) }
+        // Mess: who paid from their own pocket.
+        t.member?.let { add(if (mess) row.payerName ?: "—" else memberLabel(it)) }
         add(if (showDate) "$dateText • $timeText" else timeText)
     }.joinToString(" • ")
     val amountText = when (t.type) {

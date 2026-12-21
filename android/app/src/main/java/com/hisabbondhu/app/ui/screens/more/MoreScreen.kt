@@ -33,7 +33,9 @@ import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LibraryBooks
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Policy
+import androidx.compose.material.icons.rounded.Rule
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.SupportAgent
@@ -75,6 +77,7 @@ import com.hisabbondhu.app.ui.components.NameAvatar
 import com.hisabbondhu.app.ui.components.NavRow
 import com.hisabbondhu.app.ui.components.RowDivider
 import com.hisabbondhu.app.ui.components.SectionCard
+import com.hisabbondhu.app.ui.screens.books.labelRes
 import com.hisabbondhu.app.ui.nav.Routes
 import com.hisabbondhu.app.ui.screens.books.BooksSheet
 import com.hisabbondhu.app.util.Share
@@ -114,11 +117,11 @@ fun MoreScreen(nav: NavHostController) {
                             Text(business?.name.orEmpty(), style = MaterialTheme.typography.titleMedium)
                             val sub = listOfNotNull(
                                 business?.ownerName?.takeIf { it.isNotBlank() },
-                                if (book.personal) stringResource(R.string.kind_personal) else business?.type?.let { stringResource(businessTypeRes(it)) },
+                                if (!book.shop) stringResource(book.kind.labelRes()) else business?.type?.let { stringResource(businessTypeRes(it)) },
                             ).joinToString(" • ")
                             Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        IconButton(onClick = { nav.navigate(Routes.BUSINESS) }) { Icon(Icons.Rounded.Edit, stringResource(R.string.edit)) }
+                        if (book.owner) IconButton(onClick = { nav.navigate(Routes.BUSINESS) }) { Icon(Icons.Rounded.Edit, stringResource(R.string.edit)) }
                     }
                 }
             }
@@ -132,6 +135,17 @@ fun MoreScreen(nav: NavHostController) {
                         stringResource(R.string.referral_menu_desc),
                         tag = "nav_referral",
                     ) { nav.navigate(Routes.REFERRAL) }
+                }
+            }
+            if (book.mess) {
+                item {
+                    SectionCard(title = stringResource(R.string.kind_mess), contentPadding = PaddingValues(vertical = 8.dp)) {
+                        NavRow(Icons.Rounded.Rule, stringResource(R.string.mess_rules), stringResource(R.string.mess_rules_desc), tag = "nav_mess_rules") { nav.navigate(Routes.MESS_RULES) }
+                        book.me?.let { me ->
+                            RowDivider()
+                            NavRow(Icons.Rounded.Person, stringResource(R.string.mess_my_account), stringResource(R.string.mess_my_account_desc), tag = "nav_mess_me") { nav.navigate(Routes.party(me)) }
+                        }
+                    }
                 }
             }
             item {
@@ -150,17 +164,20 @@ fun MoreScreen(nav: NavHostController) {
                         stringResource(R.string.online_backup_sync),
                         stringResource(R.string.logged_in_as, auth?.email.orEmpty()),
                     ) { nav.navigate(Routes.ACCOUNT) }
-                    RowDivider()
-                    RestoreBackupRow()
+                    // Somebody else's mess comes from the server; there is nothing of it to bring back here.
+                    if (book.owner) {
+                        RowDivider()
+                        RestoreBackupRow()
+                    }
                 }
             }
             item {
                 SectionCard(title = stringResource(R.string.section_settings), contentPadding = PaddingValues(vertical = 8.dp)) {
                     NavRow(Icons.Rounded.Language, stringResource(R.string.language), if (bengali) "বাংলা" else "English") { showLanguage = true }
                     RowDivider()
-                    NavRow(
+                    if (book.owner) NavRow(
                         Icons.Rounded.Category,
-                        stringResource(if (book.personal) R.string.lists_title else R.string.lists_title_shop),
+                        stringResource(if (book.shop) R.string.lists_title_shop else if (book.mess) R.string.mess_lists_title else R.string.lists_title),
                         stringResource(R.string.lists_desc),
                         tag = "nav_lists",
                     ) { nav.navigate(Routes.LISTS) }
@@ -174,7 +191,7 @@ fun MoreScreen(nav: NavHostController) {
                     RowDivider()
                     NavRow(
                         Icons.Rounded.Notifications,
-                        stringResource(if (book.personal) R.string.due_reminders_personal else R.string.due_reminders),
+                        stringResource(if (book.mess) R.string.mess_reminders else if (book.personal) R.string.due_reminders_personal else R.string.due_reminders),
                         stringResource(R.string.due_reminders_desc),
                         trailing = {
                             Switch(checked = reminders, onCheckedChange = { on ->
@@ -230,8 +247,8 @@ fun MoreScreen(nav: NavHostController) {
                         }
                     }
                     RowDivider()
-                    NavRow(Icons.Rounded.Share, stringResource(if (book.personal) R.string.share_app_personal else R.string.share_app)) {
-                        Share.text(context, context.getString(if (book.personal) R.string.share_app_text_personal else R.string.share_app_text, Share.PLAY_URL))
+                    NavRow(Icons.Rounded.Share, stringResource(if (book.shop) R.string.share_app else R.string.share_app_personal)) {
+                        Share.text(context, context.getString(if (book.shop) R.string.share_app_text else R.string.share_app_text_personal, Share.PLAY_URL))
                     }
                     RowDivider()
                     NavRow(Icons.Rounded.Info, stringResource(R.string.app_version), BuildConfig.VERSION_NAME, trailing = {}) {

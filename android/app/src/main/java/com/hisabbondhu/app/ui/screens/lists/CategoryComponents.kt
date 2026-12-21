@@ -73,7 +73,7 @@ fun ChoiceChips(list: BookList, selected: String?, without: String? = null, onSe
                 },
             )
         }
-        AssistChip(
+        if (book.owner) AssistChip(
             onClick = { adding = true },
             label = { Text(stringResource(R.string.new_item)) },
             leadingIcon = { Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)) },

@@ -33,6 +33,8 @@ data class BillItem(
     val day: Int = 1,
     /** yyyy-MM */
     val next: String = "",
+    /** Mess: who shares it, [Split.text]; null = as usual for its category. */
+    val split: String? = null,
 ) {
     private val month: YearMonth get() = runCatching { YearMonth.parse(next) }.getOrElse { Dates.month() }
 

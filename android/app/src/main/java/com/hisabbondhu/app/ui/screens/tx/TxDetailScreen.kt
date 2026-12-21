@@ -26,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -37,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import com.hisabbondhu.app.R
+import com.hisabbondhu.app.data.local.PartyEntity
 import com.hisabbondhu.app.data.repo.LedgerValidationException
 import com.hisabbondhu.app.domain.Memo
 import com.hisabbondhu.app.domain.SyncState
@@ -60,6 +62,7 @@ import com.hisabbondhu.app.ui.money
 import com.hisabbondhu.app.ui.nav.Routes
 import com.hisabbondhu.app.ui.num
 import com.hisabbondhu.app.ui.qty
+import com.hisabbondhu.app.ui.screens.mess.splitText
 import com.hisabbondhu.app.ui.theme.LocalMoneyColors
 import com.hisabbondhu.app.ui.unitRes
 import com.hisabbondhu.app.util.Messages
@@ -77,6 +80,7 @@ fun TxDetailScreen(nav: NavHostController) {
     val rows by remember(id) { container.ledger.entry(id) }.collectAsStateWithLifecycle(initialValue = emptyList())
     val isMemo = rows.size > 1
     val book = LocalBook.current
+    val people by produceState(emptyList<PartyEntity>()) { if (book.mess) value = container.db.dao().allParties() }
     var confirmReverse by remember { mutableStateOf(false) }
     val mc = LocalMoneyColors.current
 
@@ -102,7 +106,7 @@ fun TxDetailScreen(nav: NavHostController) {
                     Tag(stringResource(R.string.cancelled), MaterialTheme.colorScheme.error)
                     Spacer(Modifier.height(8.dp))
                 }
-                r.partyName?.let { LabelValue(stringResource(if (book.personal) R.string.party_personal else R.string.party), it) }
+                r.partyName?.let { LabelValue(stringResource(if (book.mess) R.string.mess_member else if (book.personal) R.string.party_personal else R.string.party), it) }
                 if (isMemo) {
                     rows.forEach { line ->
                         LabelValue(
@@ -130,7 +134,15 @@ fun TxDetailScreen(nav: NavHostController) {
                     LabelValue(stringResource(R.string.payment_method), stringResource(t.method.labelRes()))
                 }
                 if (t.type == TxType.EXPENSE || t.category != null) LabelValue(stringResource(R.string.category), categoryLabel(t.category))
-                t.member?.let { LabelValue(stringResource(R.string.member_for), memberLabel(it)) }
+                if (book.mess) {
+                    if (t.type == TxType.EXPENSE) {
+                        LabelValue(stringResource(R.string.mess_paid_by), r.payerName ?: stringResource(R.string.mess_paid_cash))
+                        LabelValue(stringResource(R.string.mess_split), splitText(context, t.split, t.category) { id -> people.firstOrNull { it.id == id }?.name })
+                    }
+                    r.authorName?.let { LabelValue(stringResource(R.string.mess_written_by), stringResource(R.string.mess_written_value, it, dateTime(t.createdAt))) }
+                } else {
+                    t.member?.let { LabelValue(stringResource(R.string.member_for), memberLabel(it)) }
+                }
                 t.note?.let { LabelValue(stringResource(R.string.note), it) }
                 LabelValue(
                     stringResource(R.string.sync_status),
@@ -146,11 +158,11 @@ fun TxDetailScreen(nav: NavHostController) {
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 // A personal expense has nobody to send a message to.
-                if (!book.personal || t.partyId != null) {
+                if (book.shop || t.partyId != null) {
                     OutlinedButton(
                         onClick = {
                             scope.launch {
-                                val balance = t.partyId?.let { container.ledger.partyWithBalance(it) }
+                                val balance = t.partyId?.takeIf { !book.mess }?.let { container.ledger.partyWithBalance(it) }
                                 val biz = container.settings.business.first()?.name.orEmpty()
                                 Share.text(context, Messages.forTransaction(context, r, balance?.party?.type, balance?.receivablePaisa, biz, book.kind))
                             }
@@ -162,7 +174,8 @@ fun TxDetailScreen(nav: NavHostController) {
                         Text(stringResource(R.string.share))
                     }
                 }
-                if (!r.isReversed && t.reversalOf == null) {
+                val mine = book.owner || (book.canWrite && t.author == book.me)
+                if (mine && !r.isReversed && t.reversalOf == null) {
                     OutlinedButton(onClick = { confirmReverse = true }, modifier = Modifier.weight(1f)) {
                         Icon(Icons.Rounded.Undo, null, tint = MaterialTheme.colorScheme.error)
                         Spacer(Modifier.width(6.dp))
@@ -189,7 +202,7 @@ fun TxDetailScreen(nav: NavHostController) {
             if (t.partyId != null) {
                 Spacer(Modifier.height(8.dp))
                 OutlinedButton(onClick = { nav.navigate(Routes.party(t.partyId)) }, modifier = Modifier.padding(top = 4.dp)) {
-                    Text(stringResource(R.string.open_party_ledger))
+                    Text(stringResource(if (book.mess) R.string.mess_open_member else R.string.open_party_ledger))
                 }
             }
             Spacer(Modifier.height(16.dp))
@@ -214,8 +227,9 @@ fun TxDetailScreen(nav: NavHostController) {
                     try {
                         container.ledger.reverseTransaction(id)
                         Toast.makeText(context, R.string.transaction_cancelled, Toast.LENGTH_SHORT).show()
-                    } catch (_: LedgerValidationException) {
-                        Toast.makeText(context, R.string.error_already_reversed, Toast.LENGTH_SHORT).show()
+                    } catch (e: LedgerValidationException) {
+                        val closed = e.reason == LedgerValidationException.Reason.MONTH_CLOSED
+                        Toast.makeText(context, if (closed) R.string.mess_error_closed else R.string.error_already_reversed, Toast.LENGTH_LONG).show()
                     }
                 }
             },

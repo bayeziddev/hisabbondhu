@@ -33,7 +33,9 @@ class ReferralRepository(
     /** First launch after install: remember the code a referral link carried. Runs once per install. */
     suspend fun captureInstallReferrer(context: Context) {
         if (settings.installReferrerChecked()) return
-        InstallReferrer.parse(InstallReferrer.read(context))?.let { settings.setReferralFromInstall(it) }
+        val referrer = InstallReferrer.read(context)
+        InstallReferrer.parse(referrer)?.let { settings.setReferralFromInstall(it) }
+        InstallReferrer.parseMess(referrer)?.let { settings.setMessFromInstall(it) }
         settings.setInstallReferrerChecked()
     }
 

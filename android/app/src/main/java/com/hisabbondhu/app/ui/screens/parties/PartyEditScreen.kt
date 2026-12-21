@@ -64,10 +64,28 @@ private class PickPhoneContract : ActivityResultContract<Unit, Uri?>() {
         if (resultCode == Activity.RESULT_OK) intent?.data else null
 }
 
+/** Opens the phone's contacts and gives back the name and number of the one that was chosen. */
+@Composable
+fun rememberContactPicker(onPick: (name: String, phone: String) -> Unit): () -> Unit {
+    val context = LocalContext.current
+    val picker = rememberLauncherForActivityResult(remember { PickPhoneContract() }) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        runCatching {
+            context.contentResolver.query(
+                uri,
+                arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER),
+                null, null, null,
+            )?.use { c ->
+                if (c.moveToFirst()) onPick(c.getString(0).orEmpty(), c.getString(1).orEmpty().filter { ch -> ch.isDigit() || ch == '+' })
+            }
+        }
+    }
+    return { runCatching { picker.launch(Unit) } }
+}
+
 @Composable
 fun PartyEditScreen(nav: NavHostController) {
     val container = appContainer()
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val args = nav.currentBackStackEntry?.arguments
     val id = remember { args?.getString("id") }
@@ -96,20 +114,9 @@ fun PartyEditScreen(nav: NavHostController) {
         loaded = true
     }
 
-    val picker = rememberLauncherForActivityResult(remember { PickPhoneContract() }) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        runCatching {
-            context.contentResolver.query(
-                uri,
-                arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER),
-                null, null, null,
-            )?.use { c ->
-                if (c.moveToFirst()) {
-                    if (name.isBlank()) name = c.getString(0).orEmpty()
-                    phone = c.getString(1).orEmpty().filter { ch -> ch.isDigit() || ch == '+' }
-                }
-            }
-        }
+    val pickContact = rememberContactPicker { contact, number ->
+        if (name.isBlank()) name = contact
+        phone = number
     }
 
     val isCustomer = type == PartyType.CUSTOMER
@@ -162,7 +169,7 @@ fun PartyEditScreen(nav: NavHostController) {
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                 trailingIcon = {
-                    IconButton(onClick = { runCatching { picker.launch(Unit) } }) {
+                    IconButton(onClick = pickContact) {
                         Icon(Icons.Rounded.Contacts, stringResource(R.string.pick_from_contacts))
                     }
                 },

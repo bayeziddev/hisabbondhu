@@ -41,7 +41,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -67,7 +66,9 @@ import com.hisabbondhu.app.ui.components.AppTopBar
 import com.hisabbondhu.app.ui.components.ConfirmDialog
 import com.hisabbondhu.app.ui.screens.books.icon
 import com.hisabbondhu.app.ui.screens.books.labelRes
+import com.hisabbondhu.app.ui.screens.mess.messError
 import com.hisabbondhu.app.ui.screens.more.LegalContent
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -75,7 +76,7 @@ import kotlinx.coroutines.launch
 /** Setup wizard (first run), one more book ([newBook]) and business profile editor (from Settings). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun BusinessSetupScreen(editMode: Boolean = false, newBook: Boolean = false, onDone: () -> Unit = {}) {
+fun BusinessSetupScreen(editMode: Boolean = false, newBook: Boolean = false, joinMess: Boolean = false, onDone: () -> Unit = {}) {
     val container = appContainer()
     val scope = rememberCoroutineScope()
     var loaded by remember { mutableStateOf(false) }
@@ -86,13 +87,19 @@ fun BusinessSetupScreen(editMode: Boolean = false, newBook: Boolean = false, onD
     var address by rememberSaveable { mutableStateOf("") }
     var type by rememberSaveable { mutableStateOf("general_store") }
     var cash by rememberSaveable { mutableStateOf("") }
-    var kindKey by rememberSaveable { mutableStateOf(BookKind.SHOP.key) }
+    var kindKey by rememberSaveable { mutableStateOf(if (joinMess) BookKind.MESS.key else BookKind.SHOP.key) }
+    var joining by rememberSaveable { mutableStateOf(joinMess) }
+    var code by rememberSaveable { mutableStateOf("") }
+    var codeError by remember { mutableStateOf<Int?>(null) }
+    val context = LocalContext.current
     var kindLocked by remember { mutableStateOf(editMode) }
     var accountName by remember { mutableStateOf("") }
     val personal = kindKey == BookKind.PERSONAL.key
+    val mess = kindKey == BookKind.MESS.key
+    val join = mess && joining && !editMode
     var nameError by remember { mutableStateOf(false) }
     var legalPage by remember { mutableStateOf<String?>(null) }
-    val defaultName = stringResource(if (personal) R.string.default_book_name else R.string.default_shop_name)
+    val defaultName = stringResource(if (mess) R.string.kind_mess else if (personal) R.string.default_book_name else R.string.default_shop_name)
 
     LaunchedEffect(Unit) {
         if (!newBook) container.settings.business.first()?.let { b ->
@@ -106,6 +113,12 @@ fun BusinessSetupScreen(editMode: Boolean = false, newBook: Boolean = false, onD
         accountName = container.settings.auth.first().name.orEmpty()
         // Words, reports and balances depend on the kind, so it is fixed once something is written.
         if (editMode) kindLocked = container.ledger.hasEntries()
+        // Invited by link: the code came along with the installation.
+        if (!editMode && code.isEmpty()) container.settings.messFromInstall.first()?.let {
+            code = it
+            joining = true
+            kindKey = BookKind.MESS.key
+        }
         loaded = true
     }
 
@@ -113,7 +126,7 @@ fun BusinessSetupScreen(editMode: Boolean = false, newBook: Boolean = false, onD
         kindKey = kind.key
         // A personal book is usually called after its owner.
         if (kind == BookKind.PERSONAL && name.isBlank()) name = accountName
-        if (kind == BookKind.SHOP && name == accountName) name = ""
+        if (kind != BookKind.PERSONAL && name == accountName) name = ""
         nameError = false
     }
 
@@ -149,17 +162,44 @@ fun BusinessSetupScreen(editMode: Boolean = false, newBook: Boolean = false, onD
         }
     }
 
+    /** The mess comes once its manager agrees; whoever is new starts with a personal book meanwhile. */
+    fun sendJoin() {
+        if (saving || code.isBlank()) { if (code.isBlank()) codeError = R.string.error_required; return }
+        saving = true
+        scope.launch {
+            try {
+                val messName = container.books.join(code.trim())
+                Toast.makeText(context, context.getString(R.string.mess_join_sent, messName), Toast.LENGTH_LONG).show()
+                if (!newBook) {
+                    container.auth.createBusiness(
+                        BusinessProfile(
+                            id = newId(), name = accountName.ifBlank { context.getString(R.string.default_book_name) }, ownerName = "", phone = "", address = "",
+                            type = type, openingCashPaisa = 0, kind = BookKind.PERSONAL.key, updatedAt = Dates.now(),
+                        ),
+                    )
+                }
+                onDone()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                codeError = messError(e)
+            } finally {
+                saving = false
+            }
+        }
+    }
+
     Scaffold(
         topBar = {
-            if (newBook) AppTopBar(stringResource(R.string.books_new), onBack = onDone)
-            if (editMode) AppTopBar(stringResource(if (personal) R.string.book_profile else R.string.business_profile), onBack = onDone)
+            if (newBook) AppTopBar(stringResource(if (joinMess) R.string.mess_join else R.string.books_new), onBack = onDone)
+            if (editMode) AppTopBar(stringResource(if (mess) R.string.mess_profile else if (personal) R.string.book_profile else R.string.business_profile), onBack = onDone)
         },
         bottomBar = {
             Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(16.dp)) {
-                Button(onClick = { save(skip = false) }, modifier = Modifier.fillMaxWidth().height(52.dp).testTag("setup_save")) {
-                    Text(stringResource(if (editMode) R.string.save else if (newBook) R.string.books_make else R.string.setup_start))
+                Button(onClick = { if (join) sendJoin() else save(skip = false) }, enabled = !saving, modifier = Modifier.fillMaxWidth().height(52.dp).testTag("setup_save")) {
+                    Text(stringResource(if (join) R.string.mess_join_send else if (editMode) R.string.save else if (newBook) R.string.books_make else R.string.setup_start))
                 }
-                if (!editMode && !newBook) {
+                if (!editMode && !newBook && !join) {
                     TextButton(onClick = { save(skip = true) }, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.setup_skip))
                     }
@@ -180,7 +220,7 @@ fun BusinessSetupScreen(editMode: Boolean = false, newBook: Boolean = false, onD
                     Image(painterResource(R.drawable.ic_brand_logo), null, Modifier.size(48.dp))
                     Spacer(Modifier.size(12.dp))
                     Column {
-                        Text(stringResource(if (personal) R.string.setup_title_personal else R.string.setup_title), style = MaterialTheme.typography.headlineSmall)
+                        Text(stringResource(if (mess) R.string.setup_title_mess else if (personal) R.string.setup_title_personal else R.string.setup_title), style = MaterialTheme.typography.headlineSmall)
                         Text(
                             stringResource(R.string.setup_subtitle),
                             style = MaterialTheme.typography.bodyMedium,
@@ -203,13 +243,31 @@ fun BusinessSetupScreen(editMode: Boolean = false, newBook: Boolean = false, onD
                 Spacer(Modifier.height(6.dp))
                 KindCard(BookKind.SHOP, R.string.kind_shop_desc, kindKey) { chooseKind(BookKind.SHOP) }
                 KindCard(BookKind.PERSONAL, R.string.kind_personal_desc, kindKey) { chooseKind(BookKind.PERSONAL) }
-                KindCard(BookKind.MESS, R.string.kind_mess_desc, kindKey, enabled = false) {}
+                KindCard(BookKind.MESS, R.string.kind_mess_desc, kindKey) { chooseKind(BookKind.MESS) }
+                if (mess) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(!joining, { joining = false }, { Text(stringResource(R.string.mess_new)) })
+                        FilterChip(joining, { joining = true }, { Text(stringResource(R.string.mess_join)) }, Modifier.testTag("setup_join"))
+                    }
+                }
             }
             Spacer(Modifier.height(12.dp))
-            OutlinedTextField(
+            if (join) {
+                OutlinedTextField(
+                    value = code,
+                    onValueChange = { code = it.uppercase().filter { c -> c.isLetterOrDigit() || c == '-' }.take(12); codeError = null },
+                    label = { Text(stringResource(R.string.mess_code)) },
+                    isError = codeError != null,
+                    supportingText = { Text(stringResource(codeError ?: R.string.mess_join_help)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
+                    modifier = Modifier.fillMaxWidth().testTag("setup_code"),
+                )
+            }
+            if (!join) OutlinedTextField(
                 value = name,
                 onValueChange = { name = it.take(Limits.NAME); nameError = false },
-                label = { Text(stringResource(if (personal) R.string.book_name else R.string.shop_name) + " *") },
+                label = { Text(stringResource(if (mess) R.string.mess_name else if (personal) R.string.book_name else R.string.shop_name) + " *") },
                 isError = nameError,
                 supportingText = when {
                     nameError -> { { Text(stringResource(R.string.error_required)) } }
@@ -221,7 +279,7 @@ fun BusinessSetupScreen(editMode: Boolean = false, newBook: Boolean = false, onD
                 modifier = Modifier.fillMaxWidth().testTag("setup_name"),
             )
             Spacer(Modifier.height(10.dp))
-            if (!personal) {
+            if (!personal && !mess) {
                 OutlinedTextField(
                     value = owner, onValueChange = { owner = it.take(Limits.NAME) },
                     label = { Text(stringResource(R.string.owner_name)) }, singleLine = true,
@@ -249,12 +307,12 @@ fun BusinessSetupScreen(editMode: Boolean = false, newBook: Boolean = false, onD
                 }
                 Spacer(Modifier.height(12.dp))
             }
-            AmountField(
+            if (!join) AmountField(
                 value = cash, onValueChange = { cash = it },
                 label = stringResource(R.string.opening_cash),
-                supportingText = stringResource(if (personal) R.string.opening_cash_help_personal else R.string.opening_cash_help),
+                supportingText = stringResource(if (mess) R.string.mess_cash_help else if (personal) R.string.opening_cash_help_personal else R.string.opening_cash_help),
             )
-            if (!personal) {
+            if (!personal && !join) {
                 Spacer(Modifier.height(6.dp))
                 OutlinedTextField(
                     value = address, onValueChange = { address = it.take(Limits.ADDRESS) },
@@ -292,7 +350,7 @@ private fun DeleteBookButton() {
     val container = appContainer()
     val context = LocalContext.current
     val books by container.books.all.collectAsStateWithLifecycle(initialValue = emptyList())
-    val slot = books.firstOrNull { it.file == container.show().file } ?: return
+    val slot = books.firstOrNull { it.file == container.show().file && it.own } ?: return
     if (books.size < 2) return
     var confirm by remember { mutableStateOf(false) }
     var working by remember { mutableStateOf(false) }
@@ -306,7 +364,7 @@ private fun DeleteBookButton() {
     if (confirm) {
         ConfirmDialog(
             title = stringResource(R.string.books_delete_title, slot.profile.name),
-            message = stringResource(R.string.books_delete_message),
+            message = stringResource(if (slot.profile.kind == BookKind.MESS.key) R.string.mess_delete_message else R.string.books_delete_message),
             confirmLabel = stringResource(R.string.delete),
             destructive = true,
             onConfirm = {
@@ -330,18 +388,16 @@ private fun KindCard(
     kind: BookKind,
     @StringRes description: Int,
     selectedKey: String,
-    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
     val chosen = kind.key == selectedKey
     Surface(
         selected = chosen,
         onClick = onClick,
-        enabled = enabled,
         shape = MaterialTheme.shapes.medium,
         color = if (chosen) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(if (chosen) 2.dp else 1.dp, if (chosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp).alpha(if (enabled) 1f else 0.55f).testTag("kind_${kind.key}"),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp).testTag("kind_${kind.key}"),
     ) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(kind.icon, null, tint = MaterialTheme.colorScheme.primary)

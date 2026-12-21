@@ -6,10 +6,12 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -44,6 +46,8 @@ import androidx.navigation.navArgument
 import com.hisabbondhu.app.AppContainer
 import com.hisabbondhu.app.R
 import com.hisabbondhu.app.data.prefs.LockSettings
+import com.hisabbondhu.app.domain.BookKind
+import com.hisabbondhu.app.domain.BookRole
 import com.hisabbondhu.app.domain.PartyType
 import com.hisabbondhu.app.domain.TxType
 import com.hisabbondhu.app.ui.Book
@@ -55,6 +59,14 @@ import com.hisabbondhu.app.ui.screens.home.PersonalHomeScreen
 import com.hisabbondhu.app.ui.screens.lists.ListsScreen
 import com.hisabbondhu.app.ui.screens.lock.AppLockScreen
 import com.hisabbondhu.app.ui.screens.lock.LockScreen
+import com.hisabbondhu.app.ui.screens.mess.MealsScreen
+import com.hisabbondhu.app.ui.screens.mess.MemberEditScreen
+import com.hisabbondhu.app.ui.screens.mess.MemberScreen
+import com.hisabbondhu.app.ui.screens.mess.MembersScreen
+import com.hisabbondhu.app.ui.screens.mess.MessEntryScreen
+import com.hisabbondhu.app.ui.screens.mess.MessHomeScreen
+import com.hisabbondhu.app.ui.screens.mess.MessMonthScreen
+import com.hisabbondhu.app.ui.screens.mess.MessRulesScreen
 import com.hisabbondhu.app.ui.screens.more.AccountScreen
 import com.hisabbondhu.app.ui.screens.more.ContactScreen
 import com.hisabbondhu.app.ui.screens.more.DeleteDataScreen
@@ -105,9 +117,12 @@ object Routes {
     const val PRODUCT_EDIT = "productEdit?id={id}"
     fun productEdit(id: String? = null) = "productEdit" + (id?.let { "?id=$it" } ?: "")
 
-    const val TX_NEW = "txNew/{type}?partyId={partyId}&productId={productId}&billId={billId}"
-    fun txNew(type: TxType, partyId: String? = null, productId: String? = null, billId: String? = null): String {
-        val params = listOfNotNull(partyId?.let { "partyId=$it" }, productId?.let { "productId=$it" }, billId?.let { "billId=$it" })
+    const val TX_NEW = "txNew/{type}?partyId={partyId}&productId={productId}&billId={billId}&category={category}"
+    /** [category]: mess only, a built-in key. */
+    fun txNew(type: TxType, partyId: String? = null, productId: String? = null, billId: String? = null, category: String? = null): String {
+        val params = listOfNotNull(
+            partyId?.let { "partyId=$it" }, productId?.let { "productId=$it" }, billId?.let { "billId=$it" }, category?.let { "category=$it" },
+        )
         return "txNew/${type.name}" + if (params.isEmpty()) "" else params.joinToString("&", prefix = "?")
     }
 
@@ -116,7 +131,12 @@ object Routes {
 
     const val TRANSACTIONS = "transactions"
     const val BUSINESS = "business"
-    const val BOOK_NEW = "bookNew"
+    const val BOOK_NEW = "bookNew?join={join}"
+    /** [join]: start with entering the code of a mess. */
+    fun bookNew(join: Boolean = false) = "bookNew?join=$join"
+
+    const val MEALS = "meals"
+    const val MESS_RULES = "messRules"
     const val LISTS = "lists"
     const val BUDGET = "budget"
     const val BILLS = "bills"
@@ -140,6 +160,14 @@ private val tabs = listOf(
     Tab(Routes.PRODUCTS, R.string.nav_products, Icons.Rounded.Inventory2),
     Tab(Routes.REPORTS, R.string.nav_reports, Icons.Rounded.BarChart),
     Tab(Routes.MORE, R.string.nav_more, Icons.Rounded.MoreHoriz),
+)
+
+private val messTabs = listOf(
+    tabs.first(),
+    Tab(Routes.MEALS, R.string.mess_meals, Icons.Rounded.Restaurant),
+    Tab(Routes.PARTIES, R.string.mess_members, Icons.Rounded.Groups),
+    Tab(Routes.REPORTS, R.string.mess_month_tab, Icons.Rounded.Calculate),
+    tabs.last(),
 )
 
 /** The app, or the lock screen in its place. What was open (and half written) is still there after unlocking. */
@@ -184,7 +212,7 @@ private fun MainNav() {
         remember { container.show(open.file) }
         val owner = remember { screens.owner(open.file) }
         LaunchedEffect(Unit) { screens.keepOnly(open.file) }
-        val book = remember(open.profile) { open.profile.toBook() }
+        val book = remember(open.profile, open.role, open.me) { open.profile.toBook(BookRole.of(open.role), open.me) }
         val context = LocalContext.current
         LaunchedEffect(open.profile.name, open.profile.kind, LocalBengali.current) { QuickEntryWidget.refresh(context) }
         CompositionLocalProvider(LocalBook provides book, LocalViewModelStoreOwner provides owner) { BookNav(book) }
@@ -210,7 +238,11 @@ class BookScreens : ViewModel() {
 
 @Composable
 private fun BookNav(book: Book) {
-    val tabs = if (book.personal) tabs.filter { it.route != Routes.PRODUCTS } else tabs
+    val tabs = when (book.kind) {
+        BookKind.SHOP -> tabs
+        BookKind.PERSONAL -> tabs.filter { it.route != Routes.PRODUCTS }
+        BookKind.MESS -> messTabs
+    }
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
@@ -248,20 +280,23 @@ private fun BookNav(book: Book) {
             startDestination = Routes.HOME,
             modifier = Modifier.padding(bottom).consumeWindowInsets(bottom),
         ) {
-            composable(Routes.HOME) { if (book.personal) PersonalHomeScreen(nav) else HomeScreen(nav) }
-            composable(Routes.PARTIES) { PartiesScreen(nav) }
+            composable(Routes.HOME) { if (book.mess) MessHomeScreen(nav) else if (book.personal) PersonalHomeScreen(nav) else HomeScreen(nav) }
+            composable(Routes.MEALS) { MealsScreen() }
+            composable(Routes.PARTIES) { if (book.mess) MembersScreen(nav) else PartiesScreen(nav) }
             composable(Routes.PRODUCTS) { ProductsScreen(nav) }
-            composable(Routes.REPORTS) { if (book.personal) PersonalReportScreen(nav) else ReportsScreen(nav) }
+            composable(Routes.REPORTS) { if (book.mess) MessMonthScreen(nav) else if (book.personal) PersonalReportScreen(nav) else ReportsScreen(nav) }
             composable(Routes.MORE) { MoreScreen(nav) }
 
-            composable(Routes.PARTY, listOf(navArgument("id") { type = NavType.StringType })) { PartyDetailScreen(nav) }
+            composable(Routes.PARTY, listOf(navArgument("id") { type = NavType.StringType })) {
+                if (book.mess) MemberScreen(nav, it.arguments?.getString("id").orEmpty()) else PartyDetailScreen(nav)
+            }
             composable(
                 Routes.PARTY_EDIT,
                 listOf(
                     navArgument("type") { type = NavType.StringType; defaultValue = PartyType.CUSTOMER.name },
                     navArgument("id") { type = NavType.StringType; nullable = true; defaultValue = null },
                 ),
-            ) { PartyEditScreen(nav) }
+            ) { if (book.mess) MemberEditScreen(nav, it.arguments?.getString("id")) else PartyEditScreen(nav) }
 
             composable(Routes.PRODUCT, listOf(navArgument("id") { type = NavType.StringType })) { ProductDetailScreen(nav) }
             composable(
@@ -276,13 +311,17 @@ private fun BookNav(book: Book) {
                     navArgument("partyId") { type = NavType.StringType; nullable = true; defaultValue = null },
                     navArgument("productId") { type = NavType.StringType; nullable = true; defaultValue = null },
                     navArgument("billId") { type = NavType.StringType; nullable = true; defaultValue = null },
+                    navArgument("category") { type = NavType.StringType; nullable = true; defaultValue = null },
                 ),
-            ) { TxEntryScreen(nav) }
+            ) { if (book.mess) MessEntryScreen(nav) else TxEntryScreen(nav) }
             composable(Routes.TX, listOf(navArgument("id") { type = NavType.StringType })) { TxDetailScreen(nav) }
             composable(Routes.TRANSACTIONS) { TransactionsScreen(nav) }
 
             composable(Routes.BUSINESS) { BusinessSetupScreen(editMode = true, onDone = { nav.popBackStack() }) }
-            composable(Routes.BOOK_NEW) { BusinessSetupScreen(newBook = true, onDone = { nav.popBackStack() }) }
+            composable(Routes.BOOK_NEW, listOf(navArgument("join") { type = NavType.BoolType; defaultValue = false })) {
+                BusinessSetupScreen(newBook = true, joinMess = it.arguments?.getBoolean("join") == true, onDone = { nav.popBackStack() })
+            }
+            composable(Routes.MESS_RULES) { MessRulesScreen(nav) }
             composable(Routes.LISTS) { ListsScreen(nav) }
             composable(Routes.BUDGET) { BudgetScreen(nav) }
             composable(Routes.BILLS) { BillsScreen(nav) }

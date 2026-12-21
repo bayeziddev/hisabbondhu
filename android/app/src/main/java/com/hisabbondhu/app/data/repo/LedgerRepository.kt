@@ -70,6 +70,7 @@ class LedgerRepository(
     fun parties(type: PartyType) = dao.observeParties(type)
     fun allParties() = dao.observeAllParties()
     fun party(id: String) = dao.observeParty(id)
+    fun memberTransactions(id: String) = dao.observeMemberTx(id)
     fun partyTransactions(id: String) = dao.observePartyTx(id)
     suspend fun partyStatementRows(id: String) = dao.partyTxAscending(id)
     suspend fun partyWithBalance(id: String) = dao.partyWithBalance(id)
@@ -105,6 +106,8 @@ class LedgerRepository(
         address: String?,
         note: String?,
         openingBalancePaisa: Long,
+        /** Mess: [com.hisabbondhu.app.domain.MemberInfo]; null keeps what is there. */
+        extra: String? = null,
     ): String {
         val now = Dates.now()
         val existing = id?.let { dao.getParty(it) }
@@ -122,7 +125,7 @@ class LedgerRepository(
             deleted = false,
             deviceId = settings.deviceId(),
             syncState = SyncState.PENDING,
-            extra = existing?.extra,
+            extra = extra ?: existing?.extra,
         )
         dao.upsertParty(entity)
         onLocalChange()

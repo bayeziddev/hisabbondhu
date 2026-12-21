@@ -12,6 +12,7 @@ import com.hisabbondhu.app.data.repo.BackupRepository
 import com.hisabbondhu.app.data.repo.BookRepository
 import com.hisabbondhu.app.data.repo.BooksRepository
 import com.hisabbondhu.app.data.repo.LedgerRepository
+import com.hisabbondhu.app.data.repo.MessRepository
 import com.hisabbondhu.app.data.repo.ReferralRepository
 import com.hisabbondhu.app.data.repo.SyncEngine
 import com.hisabbondhu.app.data.repo.UsageStats
@@ -52,6 +53,7 @@ class AppContainer(app: Application) {
         val db: AppDatabase = databases[file]
         val ledger = LedgerRepository(db, settings, file, onLocalChange)
         val backup = BackupRepository(db, settings, file, onLocalChange)
+        val mess by lazy { MessRepository(db, settings, file, network.api, syncEngine, onLocalChange) }
     }
 
     @Volatile
@@ -66,6 +68,7 @@ class AppContainer(app: Application) {
     val db: AppDatabase get() = show().db
     val ledger: LedgerRepository get() = show().ledger
     val backup: BackupRepository get() = show().backup
+    val mess: MessRepository get() = show().mess
 
     fun database(file: String): AppDatabase = databases[file]
     fun backupOf(file: String) = BackupRepository(databases[file], settings, file, onLocalChange)

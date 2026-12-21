@@ -32,6 +32,7 @@ import com.hisabbondhu.app.R
 import com.hisabbondhu.app.core.Dates
 import com.hisabbondhu.app.core.ReportPeriod
 import com.hisabbondhu.app.data.local.TxRow
+import com.hisabbondhu.app.domain.BookKind
 import com.hisabbondhu.app.domain.TxType
 import com.hisabbondhu.app.ui.LocalBook
 import com.hisabbondhu.app.ui.appViewModel
@@ -83,10 +84,10 @@ fun TransactionsScreen(nav: NavHostController) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 FilterChip(typeFilter == null, { vm.typeFilter.value = null }, { Text(stringResource(R.string.all)) })
-                val types = if (LocalBook.current.personal) {
-                    listOf(TxType.EXPENSE, TxType.CASH_IN, TxType.PURCHASE, TxType.PAYMENT_OUT, TxType.PAYMENT_IN)
-                } else {
-                    listOf(TxType.SALE, TxType.PAYMENT_IN, TxType.EXPENSE, TxType.PURCHASE, TxType.PAYMENT_OUT)
+                val types = when (LocalBook.current.kind) {
+                    BookKind.PERSONAL -> listOf(TxType.EXPENSE, TxType.CASH_IN, TxType.PURCHASE, TxType.PAYMENT_OUT, TxType.PAYMENT_IN)
+                    BookKind.MESS -> listOf(TxType.EXPENSE, TxType.PAYMENT_IN, TxType.PAYMENT_OUT)
+                    BookKind.SHOP -> listOf(TxType.SALE, TxType.PAYMENT_IN, TxType.EXPENSE, TxType.PURCHASE, TxType.PAYMENT_OUT)
                 }
                 types.forEach { t ->
                     FilterChip(typeFilter == t, { vm.typeFilter.value = t }, { Text(t.label()) })

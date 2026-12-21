@@ -155,6 +155,8 @@ class LedgerDatabaseTest {
             val tx = upgraded.dao().allTx().single()
             assertEquals("t1" to 500L, tx.id to tx.totalPaisa)
             assertEquals(null to null, tx.memoId to tx.member)
+            assertEquals(null to null, tx.split to tx.author)
+            assertEquals(0, upgraded.dao().allMeals().size)
         } finally {
             upgraded.close()
         }

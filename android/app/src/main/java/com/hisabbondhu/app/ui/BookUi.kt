@@ -10,11 +10,13 @@ import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.Checkroom
 import androidx.compose.material.icons.rounded.ChildCare
+import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.DirectionsBus
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.Flight
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Inventory2
+import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.LocalFlorist
 import androidx.compose.material.icons.rounded.LocalHospital
 import androidx.compose.material.icons.rounded.Movie
@@ -27,8 +29,12 @@ import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.ShoppingBasket
+import androidx.compose.material.icons.rounded.SoupKitchen
 import androidx.compose.material.icons.rounded.Storefront
+import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.VolunteerActivism
+import androidx.compose.material.icons.rounded.WaterDrop
+import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.Work
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
@@ -37,23 +43,39 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import com.hisabbondhu.app.R
 import com.hisabbondhu.app.data.prefs.BusinessProfile
+import com.hisabbondhu.app.domain.ADVANCE
 import com.hisabbondhu.app.domain.BookConfig
 import com.hisabbondhu.app.domain.BookKind
 import com.hisabbondhu.app.domain.BookList
+import com.hisabbondhu.app.domain.BookRole
 import com.hisabbondhu.app.domain.PartyType
 import com.hisabbondhu.app.domain.TxType
 
 /** The open book: what it is for and the owner's own lists. Screens take their words and lists from here. */
-data class Book(val kind: BookKind = BookKind.SHOP, val config: BookConfig = BookConfig()) {
+data class Book(
+    val kind: BookKind = BookKind.SHOP,
+    val config: BookConfig = BookConfig(),
+    val role: BookRole = BookRole.OWNER,
+    /** Mess: the member this account is. */
+    val me: String? = null,
+) {
     val personal: Boolean get() = kind == BookKind.PERSONAL
+    val mess: Boolean get() = kind == BookKind.MESS
+    val shop: Boolean get() = kind == BookKind.SHOP
+
+    /** The owner of the book, in a mess the manager. */
+    val owner: Boolean get() = role == BookRole.OWNER
+    val canWrite: Boolean get() = role != BookRole.MEMBER
 }
 
-fun BusinessProfile?.toBook(): Book = if (this == null) Book() else Book(BookKind.of(kind), BookConfig.parse(config))
+fun BusinessProfile.toBook(role: BookRole = BookRole.OWNER, me: String? = null): Book = Book(BookKind.of(kind), BookConfig.parse(config), role, me)
 
 val LocalBook = staticCompositionLocalOf { Book() }
 
 @StringRes
 fun TxType.labelRes(kind: BookKind): Int = when {
+    kind == BookKind.MESS && this == TxType.PAYMENT_IN -> R.string.mess_deposit
+    kind == BookKind.MESS && this == TxType.PAYMENT_OUT -> R.string.mess_refund
     kind != BookKind.PERSONAL -> labelRes()
     this == TxType.CASH_IN -> R.string.tx_income
     this == TxType.PURCHASE -> R.string.tx_shop_credit
@@ -76,6 +98,10 @@ data class PartyWords(
 )
 
 fun PartyType.words(kind: BookKind): PartyWords = when {
+    kind == BookKind.MESS -> PartyWords(
+        R.string.mess_member, R.string.mess_members, R.string.mess_pick_member, R.string.mess_member_add,
+        R.string.mess_member_count, R.string.mess_members, R.string.mess_invite_message,
+    )
     kind == BookKind.PERSONAL && this == PartyType.CUSTOMER -> PartyWords(
         R.string.person, R.string.people, R.string.select_person, R.string.add_person,
         R.string.person_count, R.string.empty_people_title, R.string.empty_people_message,
@@ -121,6 +147,14 @@ private val builtInCategories: Map<String, Pair<Int, ImageVector>> = mapOf(
     "charity" to (R.string.cat_charity to Icons.Rounded.VolunteerActivism),
     "fun" to (R.string.cat_fun to Icons.Rounded.Movie),
     "shop_due" to (R.string.cat_shop_due to Icons.Rounded.Storefront),
+    // Mess
+    "gas" to (R.string.cat_gas to Icons.Rounded.LocalFireDepartment),
+    "water" to (R.string.cat_water to Icons.Rounded.WaterDrop),
+    "internet" to (R.string.cat_internet to Icons.Rounded.Wifi),
+    "cook" to (R.string.cat_cook to Icons.Rounded.SoupKitchen),
+    "garbage" to (R.string.cat_garbage to Icons.Rounded.DeleteSweep),
+    "dish" to (R.string.cat_dish to Icons.Rounded.Tv),
+    ADVANCE to (R.string.cat_advance to Icons.Rounded.Savings),
     // Income
     "business" to (R.string.cat_business to Icons.Rounded.Work),
     "remittance" to (R.string.cat_remittance to Icons.Rounded.Public),

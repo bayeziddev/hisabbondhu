@@ -5,6 +5,7 @@ import com.hisabbondhu.app.core.Dates
 import com.hisabbondhu.app.core.newId
 import com.hisabbondhu.app.data.local.BookDatabases
 import com.hisabbondhu.app.data.prefs.BookSlot
+import com.hisabbondhu.app.data.prefs.BusinessProfile
 import com.hisabbondhu.app.data.prefs.SettingsStore
 import com.hisabbondhu.app.data.prefs.SyncCursors
 import com.hisabbondhu.app.data.remote.HisabApi
@@ -61,7 +62,7 @@ class SyncEngine(
         var refused: HttpException? = null
         return try {
             val done = mutableSetOf<String>()
-            var listed = Dates.now() - listedAt < LIST_EVERY_MS
+            var listed = Dates.now() - listedAt < LIST_EVERY_MS && !settings.messWaiting()
             while (true) {
                 val next = settings.allBooks().firstOrNull { it.file !in done }
                 if (next != null) {
@@ -78,6 +79,8 @@ class SyncEngine(
                 } else if (!listed) {
                     listed = true
                     refreshLocked()
+                    // Emptied because this account is no longer the manager: fill it again now.
+                    done.removeAll(settings.allBooks().filter { !it.own && it.linked && it.cursors == SyncCursors() }.map { it.file }.toSet())
                 } else break
             }
             // Deleted on another phone, and gone here too by now: not an error.
@@ -103,28 +106,47 @@ class SyncEngine(
         val remote = api.businesses().businesses
         listedAt = Dates.now()
         addMissing(remote)
+        if (settings.messWaiting() && api.myJoinRequests().requests.isEmpty()) settings.setMessWaiting(false)
         val ids = remote.map { it.id }.toSet()
-        if (ids.isEmpty()) return // the account always has one; never empty the phone on such an answer
+        // An account without any book: only believed for a mess of somebody else, never to empty the phone.
+        if (ids.isEmpty()) return settings.allBooks().filter { it.linked && !it.own }.forEach { forgetLocked(it.file) }
         remote.forEach { dto ->
             val slot = settings.allBooks().firstOrNull { it.profile.id == dto.id && it.linked }
             if (slot != null) setRole(slot.file, dto.role, dto.partyId)
         }
         settings.allBooks().filter { it.linked && it.profile.id !in ids }.forEach {
-            if (settings.removeBook(it.file)) databases.clear(it.file)
+            forgetLocked(it.file)
         }
     }
 
-    /** The manager gave this account another place in the mess. */
-    private suspend fun setRole(file: String, role: String?, me: String?) {
-        val old = settings.book(file) ?: return
-        if (role == null || (role == old.role && me == old.me)) return
+    /** Takes a book off this phone (its mess was left). */
+    suspend fun forget(file: String) = mutex.withLock { forgetLocked(file) }
+
+    private suspend fun forgetLocked(file: String) {
+        val slot = settings.book(file) ?: return
+        // There is always a book to show: whoever only had somebody else's mess starts a personal one.
+        if (settings.allBooks().size == 1 && !slot.own) {
+            val profile = BusinessProfile(
+                id = newId(), name = settings.currentAuth().name.orEmpty().ifBlank { slot.profile.name }, ownerName = "", phone = "", address = "",
+                type = "other", openingCashPaisa = 0, updatedAt = Dates.now(), kind = BookKind.PERSONAL.key,
+            )
+            settings.addBook(BookSlot(profile, BookSlot.fileFor(profile.id), Dates.now(), dirty = true), open = true)
+        }
+        if (settings.removeBook(file)) databases.clear(file)
+    }
+
+    /** The manager gave this account another place in the mess. True when the book was emptied and has to be pulled again. */
+    private suspend fun setRole(file: String, role: String?, me: String?): Boolean {
+        val old = settings.book(file) ?: return false
+        if (role == null || (role == old.role && me == old.me)) return false
         if (BookRole.of(role) != BookRole.OWNER && old.own) {
             // No longer the manager: what was not sent yet would be refused for ever. Start again from the shared book.
             databases.clear(file)
             settings.updateBook(file) { it.copy(role = role, me = me, dirty = false, cursors = SyncCursors()) }
-        } else {
-            settings.updateBook(file) { it.copy(role = role, me = me) }
+            return true
         }
+        settings.updateBook(file) { it.copy(role = role, me = me) }
+        return false
     }
 
     /** Books of the account that this phone does not have yet. */
@@ -234,7 +256,8 @@ class SyncEngine(
                 cursors = SyncCursors(res.cursors.parties, res.cursors.products, res.cursors.transactions, res.cursors.meals)
                 settings.updateBook(file) { it.copy(cursors = cursors) }
                 if (!res.hasMore) {
-                    setRole(file, res.role, res.partyId)
+                    // The second time the role is the same, so this ends.
+                    if (setRole(file, res.role, res.partyId)) pull(businessId)
                     return
                 }
             }
