@@ -81,6 +81,18 @@ object Share {
         start(context, Intent.createChooser(send, title))
     }
 
+    fun files(context: Context, files: List<File>, mime: String, title: String) {
+        if (files.size == 1) return file(context, files[0], mime, title)
+        val uris = files.map { FileProvider.getUriForFile(context, context.packageName + ".fileprovider", it) }
+        val send = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+            type = mime
+            putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
+            putExtra(Intent.EXTRA_SUBJECT, title)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        start(context, Intent.createChooser(send, title))
+    }
+
     fun exportDir(context: Context): File = File(context.cacheDir, "exports").apply { mkdirs() }
 
     private fun start(context: Context, intent: Intent) {

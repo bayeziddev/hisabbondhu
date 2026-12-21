@@ -24,6 +24,7 @@ import com.hisabbondhu.app.ui.nav.LockedAppRoot
 import com.hisabbondhu.app.ui.nav.StartState
 import com.hisabbondhu.app.ui.theme.HisabTheme
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalComposeUiApi::class)
 class MainActivity : AppCompatActivity() {
@@ -37,6 +38,10 @@ class MainActivity : AppCompatActivity() {
         splash.setKeepOnScreenCondition { !ready }
 
         val container = (application as HisabApp).container
+        // A tapped reminder opens the book it is about.
+        if (savedInstanceState == null) intent.getStringExtra(EXTRA_BOOK)?.let { file ->
+            container.appScope.launch { container.books.open(file) }
+        }
         val startFlow = combine(
             container.settings.languageChosen,
             container.settings.auth,
@@ -68,6 +73,10 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    companion object {
+        const val EXTRA_BOOK = "book"
     }
 
     /** With the app lock on, the recent-apps picture must not show the accounts. Before Android 13 this also blocks screenshots. */

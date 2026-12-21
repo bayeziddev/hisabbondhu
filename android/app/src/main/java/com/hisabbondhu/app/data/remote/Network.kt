@@ -92,7 +92,8 @@ class Network(private val settings: SettingsStore) {
 /** Extracts the server's machine-readable error code (e.g. "invalid_code") from an HTTP error. */
 fun Throwable.apiErrorCode(): String? {
     if (this !is HttpException) return null
-    val body = response()?.errorBody()?.string() ?: return "http_${code()}"
+    // peek: the code may be asked for more than once, and string() would use the body up.
+    val body = response()?.errorBody()?.source()?.peek()?.readUtf8() ?: return "http_${code()}"
     return runCatching { AppJson.decodeFromString(ErrorResponse.serializer(), body).error }.getOrNull()
         ?: "http_${code()}"
 }

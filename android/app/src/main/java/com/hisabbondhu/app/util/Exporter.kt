@@ -125,6 +125,14 @@ object Exporter {
         file
     }
 
+    /** A backup file of every book on this phone. */
+    suspend fun allBackups(context: Context, container: AppContainer): List<File> = withContext(Dispatchers.IO) {
+        container.settings.allBooks().mapIndexed { i, slot ->
+            val backup = container.backupOf(slot.file)
+            File(Share.exportDir(context), "hisabbondhu-backup-${fileStamp()}-${i + 1}.json").apply { writeText(backup.encode(backup.create()), Charsets.UTF_8) }
+        }
+    }
+
     private fun tk(paisa: Long): String {
         val sign = if (paisa < 0) "-" else ""
         val a = kotlin.math.abs(paisa)

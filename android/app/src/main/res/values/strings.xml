@@ -652,4 +652,16 @@
     <string name="restore_too_big">This file is too big to be a backup.</string>
     <string name="restore_other_kind">This backup is of another kind of ledger (shop or personal), so it cannot be added here.</string>
     <string name="restore_cannot_open">The file could not be opened. Pick it again.</string>
+    <string name="books_title">My books</string>
+    <string name="books_desc">Open another book or start a new one</string>
+    <string name="books_switch">Change book</string>
+    <string name="books_open_now">Open now</string>
+    <string name="books_new">New book</string>
+    <string name="books_new_desc">Its accounts stay separate from the other books</string>
+    <string name="books_make">Create book</string>
+    <string name="books_full">You can keep 10 books at most.</string>
+    <string name="books_delete">Delete this book</string>
+    <string name="books_delete_title">Delete “%1$s”?</string>
+    <string name="books_delete_message">All entries, names and products in this book will be deleted from your phones and the server. They cannot be brought back unless you saved a backup file. Your other books stay.</string>
+    <string name="books_deleted">The book was deleted.</string>
 </resources>

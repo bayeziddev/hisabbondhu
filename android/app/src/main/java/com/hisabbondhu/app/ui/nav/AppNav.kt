@@ -19,13 +19,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -36,7 +42,6 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.hisabbondhu.app.AppContainer
 import com.hisabbondhu.app.R
-import com.hisabbondhu.app.data.prefs.BusinessProfile
 import com.hisabbondhu.app.data.prefs.LockSettings
 import com.hisabbondhu.app.domain.PartyType
 import com.hisabbondhu.app.domain.TxType
@@ -73,7 +78,6 @@ import com.hisabbondhu.app.ui.screens.tx.TransactionsScreen
 import com.hisabbondhu.app.ui.screens.tx.TxDetailScreen
 import com.hisabbondhu.app.ui.screens.tx.TxEntryScreen
 import com.hisabbondhu.app.ui.toBook
-import kotlinx.coroutines.flow.map
 
 enum class StartState { Language, Auth, Profile, Setup, Main }
 
@@ -108,6 +112,7 @@ object Routes {
 
     const val TRANSACTIONS = "transactions"
     const val BUSINESS = "business"
+    const val BOOK_NEW = "bookNew"
     const val LISTS = "lists"
     const val BUDGET = "budget"
     const val BILLS = "bills"
@@ -166,11 +171,35 @@ fun NavHostController.switchTab(route: String) {
 @Composable
 private fun MainNav() {
     val container = appContainer()
-    val loaded by remember { container.settings.business.map<BusinessProfile?, Book?> { it.toBook() } }
-        .collectAsStateWithLifecycle(initialValue = null)
+    val slot by container.settings.openBook.collectAsStateWithLifecycle(initialValue = null)
     // Wait for the book, so a personal user never sees the shop home flash by.
-    val book = loaded ?: return
-    CompositionLocalProvider(LocalBook provides book) { BookNav(book) }
+    val open = slot ?: return
+    val screens = viewModel<BookScreens>()
+    // Another book starts from its own home, with nothing left of the one before.
+    key(open.file) {
+        remember { container.show(open.file) }
+        val owner = remember { screens.owner(open.file) }
+        LaunchedEffect(Unit) { screens.keepOnly(open.file) }
+        val book = remember(open.profile) { open.profile.toBook() }
+        CompositionLocalProvider(LocalBook provides book, LocalViewModelStoreOwner provides owner) { BookNav(book) }
+    }
+}
+
+/** Screen data of the open book; that of the book before is dropped. */
+class BookScreens : ViewModel() {
+    private class Owner : ViewModelStoreOwner {
+        override val viewModelStore = ViewModelStore()
+    }
+
+    private val owners = mutableMapOf<String, Owner>()
+
+    fun owner(file: String): ViewModelStoreOwner = owners.getOrPut(file) { Owner() }
+
+    fun keepOnly(file: String) {
+        (owners.keys - file).forEach { owners.remove(it)?.viewModelStore?.clear() }
+    }
+
+    override fun onCleared() = owners.values.forEach { it.viewModelStore.clear() }
 }
 
 @Composable
@@ -240,6 +269,7 @@ private fun BookNav(book: Book) {
             composable(Routes.TRANSACTIONS) { TransactionsScreen(nav) }
 
             composable(Routes.BUSINESS) { BusinessSetupScreen(editMode = true, onDone = { nav.popBackStack() }) }
+            composable(Routes.BOOK_NEW) { BusinessSetupScreen(newBook = true, onDone = { nav.popBackStack() }) }
             composable(Routes.LISTS) { ListsScreen(nav) }
             composable(Routes.BUDGET) { BudgetScreen(nav) }
             composable(Routes.BILLS) { BillsScreen(nav) }

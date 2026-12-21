@@ -8,7 +8,7 @@ import { consumeOtp, createOtp, devCodeAllowed } from '../lib/otp';
 import { normalizeBdPhone } from '../lib/phone';
 import { sendOtpSms } from '../lib/sms';
 import { getUser, publicUser } from '../lib/users';
-import { deleteBusinessFiles } from '../jobs';
+import { deleteBusinesses, type Ctx } from '../lib/delete-business';
 
 export const accountRoutes = new Hono<AppEnv>();
 accountRoutes.use('*', requireAuth);
@@ -118,7 +118,7 @@ accountRoutes.delete('/', async (c) => {
 });
 
 export async function deleteUserEverything(
-  env: Env, userId: string, source: string, ip: string, ctx?: { waitUntil(p: Promise<unknown>): void },
+  env: Env, userId: string, source: string, ip: string, ctx?: Ctx,
 ): Promise<number> {
   const db = env.DB;
   const user = await db.prepare('SELECT email, phone FROM users WHERE id = ?').bind(userId).first<{ email: string; phone: string | null }>();
@@ -127,18 +127,7 @@ export async function deleteUserEverything(
   const ids = owned.results.map((b) => b.id);
   const t = now();
 
-  const stmts: D1PreparedStatement[] = [];
-  for (const id of ids) {
-    stmts.push(
-      db.prepare('DELETE FROM transactions WHERE business_id = ?').bind(id),
-      db.prepare('DELETE FROM products WHERE business_id = ?').bind(id),
-      db.prepare('DELETE FROM parties WHERE business_id = ?').bind(id),
-      db.prepare('DELETE FROM business_members WHERE business_id = ?').bind(id),
-      db.prepare('DELETE FROM audit_logs WHERE business_id = ?').bind(id),
-      db.prepare('DELETE FROM businesses WHERE id = ?').bind(id),
-    );
-  }
-  stmts.push(
+  await deleteBusinesses(env, ids, [
     db.prepare('DELETE FROM business_members WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM otp_codes WHERE target = ? OR target = ?').bind(user.email, user.phone ?? ''),
@@ -149,15 +138,7 @@ export async function deleteUserEverything(
     db.prepare('DELETE FROM users WHERE id = ?').bind(userId),
     db.prepare('INSERT INTO deletion_log (id, email_hash, source, businesses, requested_at, completed_at) VALUES (?, ?, ?, ?, ?, ?)')
       .bind(uuid(), await sha256Hex(`${env.OTP_PEPPER}:deleted:${user.email}`), source, ids.length, t, t),
-  );
-  await db.batch(stmts);
-
-  // Backup files in R2 are removed in the background (queue if available, otherwise inline).
-  for (const id of ids) {
-    if (env.JOBS) await env.JOBS.send({ type: 'delete_business_files', businessId: id });
-    else if (ctx) ctx.waitUntil(deleteBusinessFiles(env, id));
-    else await deleteBusinessFiles(env, id);
-  }
+  ], ctx);
   console.log(`account deleted via ${source} (${ids.length} businesses) ip=${ip.slice(0, 7)}…`);
   return ids.length;
 }

@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.EventRepeat
 import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.LibraryBooks
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Policy
@@ -74,6 +75,7 @@ import com.hisabbondhu.app.ui.components.NavRow
 import com.hisabbondhu.app.ui.components.RowDivider
 import com.hisabbondhu.app.ui.components.SectionCard
 import com.hisabbondhu.app.ui.nav.Routes
+import com.hisabbondhu.app.ui.screens.books.BooksSheet
 import com.hisabbondhu.app.util.Share
 import kotlinx.coroutines.launch
 
@@ -89,6 +91,8 @@ fun MoreScreen(nav: NavHostController) {
     val usageOn by container.settings.usageEnabled.collectAsStateWithLifecycle(initialValue = true)
     val book = LocalBook.current
     var showLanguage by remember { mutableStateOf(false) }
+    var showBooks by remember { mutableStateOf(false) }
+    if (showBooks) BooksSheet(nav) { showBooks = false }
     val bengali = LocalBengali.current
     val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
@@ -117,6 +121,8 @@ fun MoreScreen(nav: NavHostController) {
             }
             item {
                 SectionCard(contentPadding = PaddingValues(vertical = 8.dp)) {
+                    NavRow(Icons.Rounded.LibraryBooks, stringResource(R.string.books_title), stringResource(R.string.books_desc), tag = "nav_books") { showBooks = true }
+                    RowDivider()
                     NavRow(
                         Icons.Rounded.CardGiftcard,
                         stringResource(R.string.referral_title),

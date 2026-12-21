@@ -33,6 +33,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -62,6 +65,7 @@ import com.hisabbondhu.app.ui.money
 import com.hisabbondhu.app.ui.nav.Routes
 import com.hisabbondhu.app.ui.nav.switchTab
 import com.hisabbondhu.app.ui.num
+import com.hisabbondhu.app.ui.screens.books.BooksSheet
 import com.hisabbondhu.app.ui.screens.plan.BillsDueCard
 import com.hisabbondhu.app.ui.screens.tx.TxListItem
 import com.hisabbondhu.app.ui.theme.LocalMoneyColors
@@ -70,6 +74,8 @@ import com.hisabbondhu.app.ui.theme.LocalMoneyColors
 fun HomeScreen(nav: NavHostController) {
     val vm = appViewModel { c, _ -> HomeViewModel(c) }
     val ui by vm.ui.collectAsStateWithLifecycle()
+    var showBooks by rememberSaveable { mutableStateOf(false) }
+    if (showBooks) BooksSheet(nav) { showBooks = false }
     val mc = LocalMoneyColors.current
 
     Scaffold(
@@ -77,6 +83,7 @@ fun HomeScreen(nav: NavHostController) {
             AppTopBar(
                 title = ui.businessName.ifBlank { stringResource(R.string.app_name) },
                 subtitle = date(Dates.now()),
+                onTitleClick = { showBooks = true },
                 actions = {
                     SyncChip(ui.sync, ui.pending) { nav.navigate(Routes.ACCOUNT) }
                     Spacer(Modifier.width(8.dp))

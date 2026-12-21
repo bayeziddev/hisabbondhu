@@ -33,8 +33,8 @@ abstract class AppDatabase : RoomDatabase() {
 
         val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
 
-        fun build(context: Context): AppDatabase =
-            Room.databaseBuilder(context, AppDatabase::class.java, "hisabbondhu.db")
+        fun build(context: Context, file: String): AppDatabase =
+            Room.databaseBuilder(context, AppDatabase::class.java, file)
                 .addMigrations(*MIGRATIONS)
                 .build()
     }

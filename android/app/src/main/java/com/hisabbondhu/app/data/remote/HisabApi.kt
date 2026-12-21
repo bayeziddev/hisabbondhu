@@ -46,6 +46,12 @@ interface HisabApi {
     @POST("v1/businesses/link")
     suspend fun linkBusiness(@Body body: BusinessDto): BusinessDto
 
+    @POST("v1/businesses")
+    suspend fun createBusiness(@Body body: BusinessDto): BusinessDto
+
+    @DELETE("v1/businesses/{id}")
+    suspend fun deleteBusiness(@Path("id") id: String): OkResponse
+
     @PUT("v1/businesses/{id}")
     suspend fun updateBusiness(@Path("id") id: String, @Body body: BusinessDto): BusinessDto
 

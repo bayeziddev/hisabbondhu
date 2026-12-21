@@ -62,12 +62,18 @@ data class RestorePlan(
  * Backup file: write it, and put back what is missing. Restoring only adds: nothing written since the backup is
  * changed or removed, and doing it twice adds nothing the second time (rows keep their ids).
  */
-class BackupRepository(private val db: AppDatabase, private val settings: SettingsStore, private val onLocalChange: () -> Unit) {
+class BackupRepository(
+    private val db: AppDatabase,
+    private val settings: SettingsStore,
+    /** The book of [db]. */
+    private val bookFile: String,
+    private val onLocalChange: () -> Unit,
+) {
     private val dao = db.dao()
 
     suspend fun create(): BackupFile = BackupFile(
         exportedAt = Dates.now(),
-        business = settings.currentBusiness()?.toDto(),
+        business = settings.book(bookFile)?.profile?.toDto(),
         parties = dao.allParties().map { it.toDto() },
         products = dao.allProducts().map { it.toDto() },
         transactions = dao.allTx().map { it.toDto() },
@@ -88,7 +94,7 @@ class BackupRepository(private val db: AppDatabase, private val settings: Settin
         val parties = dao.allParties().associateBy { it.id }
         val products = dao.allProducts().associateBy { it.id }
         val known = dao.allTx().mapTo(HashSet()) { it.id }
-        val book = settings.currentBusiness()
+        val book = settings.book(bookFile)?.profile
         val empty = parties.isEmpty() && products.isEmpty() && known.isEmpty()
         val fileKind = BookKind.of(file.business?.kind)
         if (!empty && fileKind != BookKind.of(book?.kind)) throw BackupException(BackupException.Reason.OTHER_KIND)
@@ -133,11 +139,16 @@ class BackupRepository(private val db: AppDatabase, private val settings: Settin
         }
         val from = file.business
         if (done.bookIsEmpty && from != null) {
-            settings.updateBusiness {
-                it.copy(
-                    kind = BookKind.of(from.kind).key,
-                    openingCashPaisa = from.openingCashPaisa.coerceIn(-Limits.MAX_PAISA, Limits.MAX_PAISA),
-                    config = from.config ?: it.config,
+            settings.updateBook(bookFile) { slot ->
+                val old = slot.profile
+                slot.copy(
+                    dirty = true,
+                    profile = old.copy(
+                        kind = BookKind.of(from.kind).key,
+                        openingCashPaisa = from.openingCashPaisa.coerceIn(-Limits.MAX_PAISA, Limits.MAX_PAISA),
+                        config = from.config ?: old.config,
+                        updatedAt = maxOf(Dates.now(), old.updatedAt + 1),
+                    ),
                 )
             }
         }

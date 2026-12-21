@@ -3,21 +3,23 @@ package com.hisabbondhu.app.data.repo
 import androidx.room.withTransaction
 import com.hisabbondhu.app.core.Dates
 import com.hisabbondhu.app.core.newId
-import com.hisabbondhu.app.data.local.AppDatabase
+import com.hisabbondhu.app.data.local.BookDatabases
+import com.hisabbondhu.app.data.prefs.BookSlot
 import com.hisabbondhu.app.data.prefs.SettingsStore
 import com.hisabbondhu.app.data.prefs.SyncCursors
-import com.hisabbondhu.app.data.remote.Network
+import com.hisabbondhu.app.data.remote.HisabApi
 import com.hisabbondhu.app.data.remote.SessionExpiredException
 import com.hisabbondhu.app.data.remote.apiErrorCode
+import com.hisabbondhu.app.data.remote.dto.BusinessDto
 import com.hisabbondhu.app.data.remote.dto.Cursors
 import com.hisabbondhu.app.data.remote.dto.PullRequest
 import com.hisabbondhu.app.data.remote.dto.PullResponse
 import com.hisabbondhu.app.data.remote.dto.PushRequest
 import com.hisabbondhu.app.domain.SyncState
+import java.io.IOException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import retrofit2.HttpException
-import java.io.IOException
 
 sealed interface SyncOutcome {
     data object Success : SyncOutcome
@@ -26,17 +28,17 @@ sealed interface SyncOutcome {
 }
 
 /**
- * Two-way sync: push PENDING rows (idempotent upserts keyed by UUID), then pull everything
+ * Two-way sync of every book on the phone: push PENDING rows (idempotent upserts keyed by UUID), then pull everything
  * newer than our per-table cursor. Transactions are append-only so merging never conflicts;
  * parties/products use last-write-wins on `updatedAt`.
  */
 class SyncEngine(
-    private val db: AppDatabase,
+    private val databases: BookDatabases,
     private val settings: SettingsStore,
-    private val network: Network,
+    private val api: HisabApi,
 ) {
-    private val dao = db.dao()
     private val mutex = Mutex()
+    @Volatile private var listedAt = 0L
 
     suspend fun syncOnce(): SyncOutcome {
         return mutex.withLock { syncLocked() }
@@ -45,16 +47,39 @@ class SyncEngine(
     /** Runs [block] while no sync is active, so a running sync can never write into data that is being wiped. */
     suspend fun <T> withoutSync(block: suspend () -> T): T = mutex.withLock { block() }
 
+    /** Books made or deleted on another phone. Asked now and then, and when the list of books is opened. */
+    suspend fun refreshBooks() {
+        mutex.withLock { if (settings.currentAuth().loggedIn && settings.allBooks().isNotEmpty()) refreshLocked() }
+    }
+
     private suspend fun syncLocked(): SyncOutcome {
         val auth = settings.currentAuth()
         if (!auth.loggedIn) return SyncOutcome.NotLoggedIn
-        if (settings.currentBusiness() == null) return SyncOutcome.NotLoggedIn
+        if (settings.allBooks().isEmpty()) return SyncOutcome.NotLoggedIn
+        var refused: HttpException? = null
         return try {
-            ensureBusinessLinked()
-            pushBusinessIfDirty()
-            val businessId = settings.currentBusiness()!!.id
-            push(businessId)
-            pull(businessId)
+            val done = mutableSetOf<String>()
+            var listed = Dates.now() - listedAt < LIST_EVERY_MS
+            while (true) {
+                val next = settings.allBooks().firstOrNull { it.file !in done }
+                if (next != null) {
+                    done += next.file
+                    // A book the server refuses must not keep the other books from syncing.
+                    try {
+                        BookSync(next.file).run()
+                    } catch (e: HttpException) {
+                        if (e.apiErrorCode() == "business_not_found") listed = false
+                        if (settings.allBooks().size == 1) throw e
+                        refused = refused ?: e
+                    }
+                } else if (!listed) {
+                    listed = true
+                    refreshLocked()
+                } else break
+            }
+            // Deleted on another phone, and gone here too by now: not an error.
+            if (refused?.apiErrorCode() == "business_not_found" && settings.allBooks().all { it.linked }) refused = null
+            refused?.let { throw it }
             settings.setSyncResult(Dates.now(), null)
             SyncOutcome.Success
         } catch (e: SessionExpiredException) {
@@ -70,112 +95,154 @@ class SyncEngine(
         }
     }
 
-    /** A shop created while offline is attached to the account on the first successful sync. */
-    private suspend fun ensureBusinessLinked() {
-        if (settings.isBusinessLinked()) return
-        val local = settings.currentBusiness() ?: return
-        val server = network.api.linkBusiness(local.toDto())
-        if (server.id != local.id) {
-            settings.saveBusiness(server.toProfile(), dirty = false)
-            db.dao().markAllPartiesPending(); db.dao().markAllProductsPending(); db.dao().markAllTxPending()
+    private suspend fun refreshLocked() {
+        val remote = api.businesses().businesses
+        listedAt = Dates.now()
+        addMissing(remote)
+        val ids = remote.map { it.id }.toSet()
+        if (ids.isEmpty()) return // the account always has one; never empty the phone on such an answer
+        settings.allBooks().filter { it.linked && it.profile.id !in ids }.forEach {
+            if (settings.removeBook(it.file)) databases.clear(it.file)
         }
-        settings.setBusinessLinked(true)
     }
 
-    private suspend fun pushBusinessIfDirty() {
-        if (!settings.isBusinessDirty()) return
-        val biz = settings.currentBusiness() ?: return
-        val res = network.api.updateBusiness(biz.id, biz.toDto())
-        if (res.updatedAt > biz.updatedAt) settings.saveBusiness(res.toProfile(), dirty = false)
-        else settings.clearBusinessDirty(biz.updatedAt)
+    /** Books of the account that this phone does not have yet. */
+    suspend fun addMissing(remote: List<BusinessDto>) {
+        val here = settings.allBooks().map { it.profile.id }.toSet()
+        remote.filter { it.id !in here }.forEach {
+            settings.addBook(BookSlot(it.toProfile(), BookSlot.fileFor(it.id), Dates.now(), linked = true), open = false)
+        }
     }
 
-    private suspend fun push(businessId: String) {
-        val deviceId = settings.deviceId()
-        dao.requeueRejected() // refused before; a newer app or server may accept them now
-        repeat(MAX_PUSH_ROUNDS) {
-            val parties = dao.pendingParties(PUSH_BATCH)
-            val products = dao.pendingProducts(PUSH_BATCH)
-            val txs = dao.pendingTx(PUSH_BATCH)
-            if (parties.isEmpty() && products.isEmpty() && txs.isEmpty()) return
+    private inner class BookSync(private val file: String) {
+        private val db = databases[file]
+        private val dao = db.dao()
 
-            val res = network.api.push(
-                businessId = businessId,
-                idempotencyKey = newId(),
-                body = PushRequest(
-                    deviceId = deviceId,
-                    parties = parties.map { it.toDto() },
-                    products = products.map { it.toDto() },
-                    transactions = txs.map { it.toDto() },
-                ),
-            )
-            val rejected = res.rejected.groupBy({ it.entity }, { it.id }).mapValues { it.value.toSet() }
+        private suspend fun slot(): BookSlot? = settings.book(file)
+
+        suspend fun run() {
+            ensureLinked()
+            pushProfileIfDirty()
+            val businessId = slot()?.profile?.id ?: return
+            push(businessId)
+            pull(businessId)
+        }
+
+        /** A book made while offline is attached to the account on the first successful sync. */
+        private suspend fun ensureLinked() {
+            val local = slot() ?: return
+            if (local.linked) return
+            // The first book goes through `link`, which gives back the account's own book if it already has one.
+            val server = if (settings.allBooks().none { it.linked }) api.linkBusiness(local.profile.toDto())
+            else api.createBusiness(local.profile.toDto())
+            if (server.id != local.profile.id) dao.markAllPending()
+            settings.updateBook(file) {
+                if (server.id == it.profile.id) it.copy(linked = true)
+                else it.copy(profile = server.toProfile(), linked = true, dirty = false)
+            }
+        }
+
+        private suspend fun pushProfileIfDirty() {
+            val local = slot() ?: return
+            if (!local.dirty) return
+            val res = api.updateBusiness(local.profile.id, local.profile.toDto())
+            settings.updateBook(file) {
+                when {
+                    it.profile.updatedAt != local.profile.updatedAt -> it // changed again meanwhile: sent next time
+                    res.updatedAt > it.profile.updatedAt -> it.copy(profile = res.toProfile(), dirty = false)
+                    else -> it.copy(dirty = false)
+                }
+            }
+        }
+
+        private suspend fun push(businessId: String) {
+            val deviceId = settings.deviceId()
+            dao.requeueRejected() // refused before; a newer app or server may accept them now
+            repeat(MAX_PUSH_ROUNDS) {
+                val parties = dao.pendingParties(PUSH_BATCH)
+                val products = dao.pendingProducts(PUSH_BATCH)
+                val txs = dao.pendingTx(PUSH_BATCH)
+                if (parties.isEmpty() && products.isEmpty() && txs.isEmpty()) return
+
+                val res = api.push(
+                    businessId = businessId,
+                    idempotencyKey = newId(),
+                    body = PushRequest(
+                        deviceId = deviceId,
+                        parties = parties.map { it.toDto() },
+                        products = products.map { it.toDto() },
+                        transactions = txs.map { it.toDto() },
+                    ),
+                )
+                val rejected = res.rejected.groupBy({ it.entity }, { it.id }).mapValues { it.value.toSet() }
+                db.withTransaction {
+                    parties.forEach {
+                        val state = if (it.id in rejected["parties"].orEmpty()) SyncState.REJECTED else SyncState.SYNCED
+                        dao.setPartyState(it.id, it.updatedAt, state)
+                    }
+                    products.forEach {
+                        val state = if (it.id in rejected["products"].orEmpty()) SyncState.REJECTED else SyncState.SYNCED
+                        dao.setProductState(it.id, it.updatedAt, state)
+                    }
+                    val rejectedTx = rejected["transactions"].orEmpty()
+                    val (bad, good) = txs.map { it.id }.partition { it in rejectedTx }
+                    if (good.isNotEmpty()) dao.setTxState(good, SyncState.SYNCED)
+                    if (bad.isNotEmpty()) dao.setTxState(bad, SyncState.REJECTED)
+                }
+                if (parties.size < PUSH_BATCH && products.size < PUSH_BATCH && txs.size < PUSH_BATCH) return
+            }
+        }
+
+        private suspend fun pull(businessId: String) {
+            var cursors = slot()?.cursors ?: return
+            repeat(MAX_PULL_ROUNDS) {
+                val res = api.pull(
+                    businessId,
+                    PullRequest(Cursors(cursors.parties, cursors.products, cursors.transactions), PULL_LIMIT),
+                )
+                apply(res)
+                cursors = SyncCursors(res.cursors.parties, res.cursors.products, res.cursors.transactions)
+                settings.updateBook(file) { it.copy(cursors = cursors) }
+                if (!res.hasMore) return
+            }
+        }
+
+        private suspend fun apply(res: PullResponse) {
+            res.business?.let { remote ->
+                settings.updateBook(file) {
+                    if (remote.updatedAt > it.profile.updatedAt && !it.dirty) it.copy(profile = remote.toProfile()) else it
+                }
+            }
             db.withTransaction {
-                parties.forEach {
-                    val state = if (it.id in rejected["parties"].orEmpty()) SyncState.REJECTED else SyncState.SYNCED
-                    dao.setPartyState(it.id, it.updatedAt, state)
+                if (res.parties.isNotEmpty()) {
+                    val local = dao.partiesByIds(res.parties.map { it.id }).associateBy { it.id }
+                    val incoming = res.parties.mapNotNull { dto ->
+                        val l = local[dto.id]
+                        val newer = l == null || dto.updatedAt > l.updatedAt ||
+                            (dto.updatedAt == l.updatedAt && l.syncState != SyncState.PENDING)
+                        if (newer) dto.toEntityOrNull() else null
+                    }
+                    if (incoming.isNotEmpty()) dao.upsertParties(incoming)
                 }
-                products.forEach {
-                    val state = if (it.id in rejected["products"].orEmpty()) SyncState.REJECTED else SyncState.SYNCED
-                    dao.setProductState(it.id, it.updatedAt, state)
+                if (res.products.isNotEmpty()) {
+                    val local = dao.productsByIds(res.products.map { it.id }).associateBy { it.id }
+                    val incoming = res.products.filter { dto ->
+                        val l = local[dto.id]
+                        l == null || dto.updatedAt > l.updatedAt ||
+                            (dto.updatedAt == l.updatedAt && l.syncState != SyncState.PENDING)
+                    }.map { it.toEntity() }
+                    if (incoming.isNotEmpty()) dao.upsertProducts(incoming)
                 }
-                val rejectedTx = rejected["transactions"].orEmpty()
-                val (bad, good) = txs.map { it.id }.partition { it in rejectedTx }
-                if (good.isNotEmpty()) dao.setTxState(good, SyncState.SYNCED)
-                if (bad.isNotEmpty()) dao.setTxState(bad, SyncState.REJECTED)
+                if (res.transactions.isNotEmpty()) {
+                    dao.insertTxIgnore(res.transactions.mapNotNull { it.toEntityOrNull() })
+                }
             }
-            if (parties.size < PUSH_BATCH && products.size < PUSH_BATCH && txs.size < PUSH_BATCH) return
         }
-    }
 
-    private suspend fun pull(businessId: String) {
-        var cursors = settings.cursors()
-        repeat(MAX_PULL_ROUNDS) {
-            val res = network.api.pull(
-                businessId,
-                PullRequest(Cursors(cursors.parties, cursors.products, cursors.transactions), PULL_LIMIT),
-            )
-            apply(res)
-            cursors = SyncCursors(res.cursors.parties, res.cursors.products, res.cursors.transactions)
-            settings.saveCursors(cursors)
-            if (!res.hasMore) return
-        }
-    }
-
-    private suspend fun apply(res: PullResponse) {
-        res.business?.let { remote ->
-            val local = settings.currentBusiness()
-            if (local == null || (remote.updatedAt > local.updatedAt && !settings.isBusinessDirty())) {
-                settings.saveBusiness(remote.toProfile(), dirty = false)
-            }
-        }
-        db.withTransaction {
-            if (res.parties.isNotEmpty()) {
-                val local = dao.partiesByIds(res.parties.map { it.id }).associateBy { it.id }
-                val incoming = res.parties.mapNotNull { dto ->
-                    val l = local[dto.id]
-                    val newer = l == null || dto.updatedAt > l.updatedAt ||
-                        (dto.updatedAt == l.updatedAt && l.syncState != SyncState.PENDING)
-                    if (newer) dto.toEntityOrNull() else null
-                }
-                if (incoming.isNotEmpty()) dao.upsertParties(incoming)
-            }
-            if (res.products.isNotEmpty()) {
-                val local = dao.productsByIds(res.products.map { it.id }).associateBy { it.id }
-                val incoming = res.products.filter { dto ->
-                    val l = local[dto.id]
-                    l == null || dto.updatedAt > l.updatedAt ||
-                        (dto.updatedAt == l.updatedAt && l.syncState != SyncState.PENDING)
-                }.map { it.toEntity() }
-                if (incoming.isNotEmpty()) dao.upsertProducts(incoming)
-            }
-            if (res.transactions.isNotEmpty()) {
-                dao.insertTxIgnore(res.transactions.mapNotNull { it.toEntityOrNull() })
-            }
-        }
     }
 
     companion object {
+        private const val LIST_EVERY_MS = 6 * 60 * 60 * 1000L
         private const val PUSH_BATCH = 200
         private const val PULL_LIMIT = 500
         private const val MAX_PUSH_ROUNDS = 50

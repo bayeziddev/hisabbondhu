@@ -297,4 +297,10 @@ interface LedgerDao {
 
     @Query("UPDATE transactions SET syncState = 'PENDING'")
     suspend fun markAllTxPending()
+
+    /** The book got another id on the server: everything has to be sent again. */
+    @Transaction
+    suspend fun markAllPending() {
+        markAllPartiesPending(); markAllProductsPending(); markAllTxPending()
+    }
 }

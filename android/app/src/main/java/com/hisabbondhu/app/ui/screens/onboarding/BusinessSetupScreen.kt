@@ -1,5 +1,6 @@
 package com.hisabbondhu.app.ui.screens.onboarding
 
+import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -19,14 +20,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Restaurant
-import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -43,7 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -52,6 +51,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hisabbondhu.app.R
 import com.hisabbondhu.app.core.Dates
 import com.hisabbondhu.app.core.Limits
@@ -64,14 +64,18 @@ import com.hisabbondhu.app.ui.appContainer
 import com.hisabbondhu.app.ui.businessTypeRes
 import com.hisabbondhu.app.ui.components.AmountField
 import com.hisabbondhu.app.ui.components.AppTopBar
+import com.hisabbondhu.app.ui.components.ConfirmDialog
+import com.hisabbondhu.app.ui.screens.books.icon
+import com.hisabbondhu.app.ui.screens.books.labelRes
 import com.hisabbondhu.app.ui.screens.more.LegalContent
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-/** Setup wizard (first run) and business profile editor (from Settings). */
+/** Setup wizard (first run), one more book ([newBook]) and business profile editor (from Settings). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun BusinessSetupScreen(editMode: Boolean = false, onDone: () -> Unit = {}) {
+fun BusinessSetupScreen(editMode: Boolean = false, newBook: Boolean = false, onDone: () -> Unit = {}) {
     val container = appContainer()
     val scope = rememberCoroutineScope()
     var loaded by remember { mutableStateOf(false) }
@@ -91,7 +95,7 @@ fun BusinessSetupScreen(editMode: Boolean = false, onDone: () -> Unit = {}) {
     val defaultName = stringResource(if (personal) R.string.default_book_name else R.string.default_shop_name)
 
     LaunchedEffect(Unit) {
-        container.settings.business.first()?.let { b ->
+        if (!newBook) container.settings.business.first()?.let { b ->
             existing = b
             if (!loaded) {
                 name = b.name; owner = b.ownerName; phone = b.phone; address = b.address
@@ -113,9 +117,12 @@ fun BusinessSetupScreen(editMode: Boolean = false, onDone: () -> Unit = {}) {
         nameError = false
     }
 
+    var saving by remember { mutableStateOf(false) }
     fun save(skip: Boolean) {
+        if (saving) return
         val finalName = name.trim().ifBlank { if (skip) defaultName else "" }
         if (finalName.isBlank()) { nameError = true; return }
+        saving = true
         scope.launch {
             val profile = BusinessProfile(
                 id = existing?.id ?: newId(),
@@ -132,8 +139,11 @@ fun BusinessSetupScreen(editMode: Boolean = false, onDone: () -> Unit = {}) {
             if (editMode) {
                 container.settings.saveBusiness(profile, dirty = true)
                 container.scheduler.requestSync()
+            } else if (newBook) {
+                container.books.add(profile) // opens it: this screen goes away with the old book
+                return@launch
             } else {
-                container.auth.createBusiness(profile) // links the shop to the account (or on next sync if offline)
+                container.auth.createBusiness(profile)
             }
             onDone()
         }
@@ -141,14 +151,15 @@ fun BusinessSetupScreen(editMode: Boolean = false, onDone: () -> Unit = {}) {
 
     Scaffold(
         topBar = {
+            if (newBook) AppTopBar(stringResource(R.string.books_new), onBack = onDone)
             if (editMode) AppTopBar(stringResource(if (personal) R.string.book_profile else R.string.business_profile), onBack = onDone)
         },
         bottomBar = {
             Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(16.dp)) {
-                Button(onClick = { save(skip = false) }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-                    Text(stringResource(if (editMode) R.string.save else R.string.setup_start))
+                Button(onClick = { save(skip = false) }, modifier = Modifier.fillMaxWidth().height(52.dp).testTag("setup_save")) {
+                    Text(stringResource(if (editMode) R.string.save else if (newBook) R.string.books_make else R.string.setup_start))
                 }
-                if (!editMode) {
+                if (!editMode && !newBook) {
                     TextButton(onClick = { save(skip = true) }, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.setup_skip))
                     }
@@ -163,7 +174,7 @@ fun BusinessSetupScreen(editMode: Boolean = false, onDone: () -> Unit = {}) {
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp),
         ) {
-            if (!editMode) {
+            if (!editMode && !newBook) {
                 Spacer(Modifier.height(40.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Image(painterResource(R.drawable.ic_brand_logo), null, Modifier.size(48.dp))
@@ -183,16 +194,16 @@ fun BusinessSetupScreen(editMode: Boolean = false, onDone: () -> Unit = {}) {
             }
             if (kindLocked) {
                 Text(
-                    stringResource(kindLabel(BookKind.of(kindKey))) + " — " + stringResource(R.string.kind_locked),
+                    stringResource(BookKind.of(kindKey).labelRes()) + " — " + stringResource(R.string.kind_locked),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
                 Text(stringResource(R.string.kind_question), style = MaterialTheme.typography.titleSmall)
                 Spacer(Modifier.height(6.dp))
-                KindCard(BookKind.SHOP, Icons.Rounded.Storefront, R.string.kind_shop_desc, kindKey) { chooseKind(BookKind.SHOP) }
-                KindCard(BookKind.PERSONAL, Icons.Rounded.Person, R.string.kind_personal_desc, kindKey) { chooseKind(BookKind.PERSONAL) }
-                KindCard(BookKind.MESS, Icons.Rounded.Restaurant, R.string.kind_mess_desc, kindKey, enabled = false) {}
+                KindCard(BookKind.SHOP, R.string.kind_shop_desc, kindKey) { chooseKind(BookKind.SHOP) }
+                KindCard(BookKind.PERSONAL, R.string.kind_personal_desc, kindKey) { chooseKind(BookKind.PERSONAL) }
+                KindCard(BookKind.MESS, R.string.kind_mess_desc, kindKey, enabled = false) {}
             }
             Spacer(Modifier.height(12.dp))
             OutlinedTextField(
@@ -251,7 +262,8 @@ fun BusinessSetupScreen(editMode: Boolean = false, onDone: () -> Unit = {}) {
                     modifier = Modifier.fillMaxWidth(), minLines = 2,
                 )
             }
-            if (!editMode) {
+            if (editMode) DeleteBookButton()
+            if (!editMode && !newBook) {
                 Spacer(Modifier.height(16.dp))
                 Text(
                     stringResource(R.string.setup_privacy_note),
@@ -274,16 +286,48 @@ fun BusinessSetupScreen(editMode: Boolean = false, onDone: () -> Unit = {}) {
     }
 }
 
-private fun kindLabel(kind: BookKind): Int = when (kind) {
-    BookKind.SHOP -> R.string.kind_shop
-    BookKind.PERSONAL -> R.string.kind_personal
-    BookKind.MESS -> R.string.kind_mess
+/** Only with two books or more: the last one goes with the account. */
+@Composable
+private fun DeleteBookButton() {
+    val container = appContainer()
+    val context = LocalContext.current
+    val books by container.books.all.collectAsStateWithLifecycle(initialValue = emptyList())
+    val slot = books.firstOrNull { it.file == container.show().file } ?: return
+    if (books.size < 2) return
+    var confirm by remember { mutableStateOf(false) }
+    var working by remember { mutableStateOf(false) }
+    Spacer(Modifier.height(24.dp))
+    OutlinedButton(
+        onClick = { confirm = true },
+        enabled = !working,
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+        modifier = Modifier.fillMaxWidth().testTag("book_delete"),
+    ) { Text(stringResource(R.string.books_delete)) }
+    if (confirm) {
+        ConfirmDialog(
+            title = stringResource(R.string.books_delete_title, slot.profile.name),
+            message = stringResource(R.string.books_delete_message),
+            confirmLabel = stringResource(R.string.delete),
+            destructive = true,
+            onConfirm = {
+                confirm = false
+                working = true
+                // On success another book opens and this screen is gone, so it cannot run in the screen's own scope.
+                container.appScope.launch(Dispatchers.Main) {
+                    runCatching { container.books.delete(slot.file) }
+                        .onSuccess { Toast.makeText(context, R.string.books_deleted, Toast.LENGTH_LONG).show() }
+                        .onFailure { Toast.makeText(context, R.string.delete_failed_online, Toast.LENGTH_LONG).show() }
+                    working = false
+                }
+            },
+            onDismiss = { confirm = false },
+        )
+    }
 }
 
 @Composable
 private fun KindCard(
     kind: BookKind,
-    icon: ImageVector,
     @StringRes description: Int,
     selectedKey: String,
     enabled: Boolean = true,
@@ -300,10 +344,10 @@ private fun KindCard(
         modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp).alpha(if (enabled) 1f else 0.55f).testTag("kind_${kind.key}"),
     ) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
+            Icon(kind.icon, null, tint = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.size(12.dp))
             Column {
-                Text(stringResource(kindLabel(kind)), style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(kind.labelRes()), style = MaterialTheme.typography.titleSmall)
                 Text(stringResource(description), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

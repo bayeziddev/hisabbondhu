@@ -3,7 +3,8 @@ package com.hisabbondhu.app.data.repo
 import android.os.Build
 import com.hisabbondhu.app.core.Dates
 import com.hisabbondhu.app.core.newId
-import com.hisabbondhu.app.data.local.AppDatabase
+import com.hisabbondhu.app.data.local.BookDatabases
+import com.hisabbondhu.app.data.prefs.BookSlot
 import com.hisabbondhu.app.data.prefs.BusinessProfile
 import com.hisabbondhu.app.data.prefs.SettingsStore
 import com.hisabbondhu.app.data.prefs.SyncCursors
@@ -14,15 +15,13 @@ import com.hisabbondhu.app.data.remote.dto.ProfileRequest
 import com.hisabbondhu.app.data.remote.dto.RefreshRequest
 import com.hisabbondhu.app.data.remote.dto.VerifyOtpRequest
 import com.hisabbondhu.app.sync.SyncScheduler
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /**
  * Every shop has its own account (email + one-time code). After the first login the app keeps
  * working fully offline; the session refreshes itself whenever the phone is online.
  */
 class AuthRepository(
-    private val db: AppDatabase,
+    private val databases: BookDatabases,
     private val settings: SettingsStore,
     private val network: Network,
     private val scheduler: SyncScheduler,
@@ -51,20 +50,25 @@ class AuthRepository(
         )
         network.onTokensChanged(res.accessToken)
 
-        val remote = runCatching { network.api.businesses().businesses.firstOrNull() }.getOrNull()
-        if (remote != null) {
-            val local = settings.currentBusiness()
-            if (local == null || local.id == remote.id || !settings.isBusinessLinked()) {
-                if (local != null && local.id != remote.id) {
-                    // Unlinked offline entries made before this login are merged into the account's business.
-                    db.dao().markAllPartiesPending(); db.dao().markAllProductsPending(); db.dao().markAllTxPending()
+        val remote = runCatching { network.api.businesses().businesses }.getOrNull().orEmpty()
+        syncEngine.withoutSync {
+            val books = settings.allBooks()
+            val first = remote.firstOrNull()
+            if (first != null && books.none { it.linked }) {
+                // Unlinked offline entries made before this login are merged into the account's first book.
+                val old = books.firstOrNull()
+                if (old == null) {
+                    settings.saveBusiness(first.toProfile(), dirty = false)
+                    settings.setBusinessLinked(true)
+                } else {
+                    if (old.profile.id != first.id) databases[old.file].dao().markAllPending()
+                    settings.updateBook(old.file) { it.copy(profile = first.toProfile(), linked = true, dirty = false) }
                 }
-                settings.saveBusiness(remote.toProfile(), dirty = false)
-                settings.setBusinessLinked(true)
                 settings.setOnboardingDone()
             }
+            syncEngine.addMissing(remote)
+            settings.allBooks().forEach { book -> settings.updateBook(book.file) { it.copy(cursors = SyncCursors()) } }
         }
-        settings.saveCursors(SyncCursors())
         scheduler.schedulePeriodic() // a logout cancelled it
         scheduler.requestSync(delaySeconds = 0)
     }
@@ -75,25 +79,17 @@ class AuthRepository(
         settings.saveProfile(res.user.name, res.user.phone, res.user.marketingOptIn)
     }
 
-    /** Creates the shop locally and links it to the account right away (or on the next sync if offline). */
+    /** Creates the first book on the phone; the sync that follows gives it to the account (later if offline). */
     suspend fun createBusiness(profile: BusinessProfile) {
         settings.saveBusiness(profile, dirty = true)
         settings.setOnboardingDone()
-        runCatching {
-            val server = network.api.linkBusiness(profile.toDto())
-            if (server.id != profile.id) settings.saveBusiness(server.toProfile(), dirty = false)
-            settings.setBusinessLinked(true)
-            settings.clearBusinessDirty(profile.updatedAt)
-        }
         scheduler.requestSync(delaySeconds = 0)
     }
 
     fun newBusiness(name: String, owner: String, phone: String, address: String, type: String, openingCash: Long) =
         BusinessProfile(newId(), name, owner, phone, address, type, openingCash, Dates.now())
 
-    suspend fun pendingCount(): Int = db.dao().pendingCounts().total
-
-    /** Logs out and removes this shop's data from the phone (the cloud copy stays safe). */
+    suspend fun pendingCount(): Int = settings.allBooks().sumOf { databases[it.file].dao().pendingCounts().total }
 
     /** Forgotten app-lock PIN: the email code is needed again. The entries stay on the phone, as when a session ends. */
     suspend fun signInAgain() {
@@ -102,6 +98,7 @@ class AuthRepository(
         if (refresh != null) runCatching { network.api.logout(RefreshRequest(refresh)) }
     }
 
+    /** Logs out and removes this account's books from the phone (the cloud copy stays safe). */
     suspend fun logout() {
         val refresh = settings.currentAuth().refreshToken
         if (refresh != null) runCatching { network.api.logout(RefreshRequest(refresh)) }
@@ -118,7 +115,7 @@ class AuthRepository(
         scheduler.cancelAll()
         // Waits for a sync that is still running, so it cannot write the old shop's data back after the wipe.
         syncEngine.withoutSync {
-            withContext(Dispatchers.IO) { db.clearAllTables() }
+            (settings.allBooks().map { it.file } + BookSlot.MAIN_FILE).distinct().forEach { databases.clear(it) }
             settings.clearAll(keepLanguage = true)
             network.onTokensChanged(null)
         }

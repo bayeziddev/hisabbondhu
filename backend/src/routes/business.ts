@@ -3,10 +3,14 @@ import type { AppEnv } from '../env';
 import { audit, requireAuth, requireMember } from '../lib/auth';
 import { uuid } from '../lib/crypto';
 import { clientIp, fail, now, readJson } from '../lib/http';
-import { businessSchema } from '../lib/validate';
+import { businessSchema, type BusinessInput } from '../lib/validate';
+import { deleteBusinesses } from '../lib/delete-business';
 
 export const businessRoutes = new Hono<AppEnv>();
 businessRoutes.use('*', requireAuth);
+
+/** Books one account can own (shop, personal …). */
+export const MAX_BOOKS = 10;
 
 type BizRow = {
   id: string; name: string; owner_name: string; phone: string; address: string;
@@ -42,6 +46,10 @@ businessRoutes.post('/link', async (c) => {
     .first<BizRow>();
   if (existing) return c.json(existing);
 
+  return c.json(await createBusiness(db, userId, input, clientIp(c)), 201);
+});
+
+async function createBusiness(db: D1Database, userId: string, input: BusinessInput, ip: string): Promise<BizRow | null> {
   const t = now();
   // Never trust a client-chosen id that already exists (could belong to another account).
   const taken = await db.prepare('SELECT 1 FROM businesses WHERE id = ?').bind(input.id).first();
@@ -54,9 +62,33 @@ businessRoutes.post('/link', async (c) => {
     db.prepare(`INSERT INTO business_members (business_id, user_id, role, created_at) VALUES (?, ?, 'owner', ?)`)
       .bind(id, userId, t),
   ]);
-  await audit(db, 'business_created', { businessId: id, userId, ip: clientIp(c) });
-  const row = await db.prepare(`SELECT ${BIZ_COLUMNS} FROM businesses WHERE id = ?`).bind(id).first<BizRow>();
-  return c.json(row, 201);
+  await audit(db, 'business_created', { businessId: id, userId, ip });
+  return db.prepare(`SELECT ${BIZ_COLUMNS} FROM businesses WHERE id = ?`).bind(id).first<BizRow>();
+}
+
+/** One more book for the account (`/link` only ever gives the first one). Sending the same id again returns the same book. */
+businessRoutes.post('/', async (c) => {
+  const input = await readJson(c, businessSchema);
+  const userId = c.get('userId');
+  const db = c.env.DB;
+  const own = await db.prepare(`SELECT ${BIZ_COLUMNS} FROM businesses WHERE owner_user_id = ?`).bind(userId).all<BizRow>();
+  const same = own.results.find((b) => b.id === input.id);
+  if (same) return c.json(same);
+  if (own.results.length >= MAX_BOOKS) fail(409, 'too_many_books', `An account can have ${MAX_BOOKS} books`);
+  return c.json(await createBusiness(db, userId, input, clientIp(c)), 201);
+});
+
+/** Deletes one book with everything in it. The last book goes only with the account (DELETE /v1/account). */
+businessRoutes.delete('/:id', async (c) => {
+  const businessId = c.req.param('id');
+  const userId = c.get('userId');
+  const db = c.env.DB;
+  await requireMember(db, businessId, userId, ['owner']);
+  const own = await db.prepare('SELECT COUNT(*) AS n FROM businesses WHERE owner_user_id = ?').bind(userId).first<{ n: number }>();
+  if ((own?.n ?? 0) <= 1) fail(409, 'last_book', 'Delete the account instead');
+  await deleteBusinesses(c.env, [businessId], [], c.executionCtx);
+  await audit(db, 'business_deleted', { userId, ip: clientIp(c) });
+  return c.json({ ok: true });
 });
 
 businessRoutes.put('/:id', async (c) => {

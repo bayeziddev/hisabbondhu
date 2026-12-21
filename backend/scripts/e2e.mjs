@@ -137,6 +137,29 @@ check('tenant isolation (push)', spyPush.status === 404, spyPush);
 const hijack = await call('POST', '/v1/businesses/link', { id: bizId, name: 'hijack', updated_at: t0 }, v2.json.access_token);
 check('cannot claim another business id', hijack.status === 201 && hijack.json.id !== bizId, hijack);
 
+// Several books in one account
+const own2 = uuid();
+const second = await call('POST', '/v1/businesses', { id: own2, name: 'নিজের খরচ', kind: 'personal', updated_at: t0 }, token);
+check('second book created', second.status === 201 && second.json.id === own2 && second.json.kind === 'personal', second);
+const secondAgain = await call('POST', '/v1/businesses', { id: own2, name: 'x', updated_at: t0 }, token);
+check('second book: sending it again changes nothing', secondAgain.status === 200 && secondAgain.json.name === 'নিজের খরচ', secondAgain);
+const mine = await call('GET', '/v1/businesses', null, token);
+check('both books listed, the first one first', mine.json.businesses.length === 2 && mine.json.businesses[0].id === bizId, mine);
+const stolen = await call('POST', '/v1/businesses', { id: own2, name: 'steal', updated_at: t0 }, v2.json.access_token);
+check('second book: cannot claim another account\'s id', stolen.status === 201 && stolen.json.id !== own2, stolen);
+await call('POST', `/v1/businesses/${own2}/sync/push`, { device_id: 'dev-e2e-0001', transactions: [{ ...sale, id: uuid(), party_id: null }] }, token);
+check('second book: entries stay apart', (await call('POST', `/v1/businesses/${bizId}/sync/pull`, { cursors: pull4.json.cursors }, token)).json.transactions.length === 0);
+const spyDel = await call('DELETE', `/v1/businesses/${own2}`, null, v2.json.access_token);
+check('only the owner deletes a book', spyDel.status === 404, spyDel);
+const delBook = await call('DELETE', `/v1/businesses/${own2}`, null, token);
+const gone = await call('POST', `/v1/businesses/${own2}/sync/pull`, { cursors: {} }, token);
+check('one book deleted', delBook.status === 200 && gone.status === 404 && gone.json.error === 'business_not_found', { delBook, gone });
+const delLast = await call('DELETE', `/v1/businesses/${bizId}`, null, token);
+check('the last book is not deleted', delLast.status === 409 && delLast.json.error === 'last_book', delLast);
+let made = 1;
+while (made < 12 && (await call('POST', '/v1/businesses', { id: uuid(), name: `b${made}`, updated_at: t0 }, token)).status === 201) made++;
+check('at most 10 books', made === 10, made);
+
 // Referral: code → friend applies → friend becomes active → inviter rewarded → points redeemed for Pro.
 // The local Worker runs with REFERRAL_MIN_AGE_HOURS=0 and REFERRAL_REDEEM_ENABLED=true.
 async function signup(prefix, deviceId) {

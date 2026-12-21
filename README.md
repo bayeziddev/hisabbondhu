@@ -76,11 +76,12 @@ money lent or borrowed. Works with no internet and syncs automatically when onli
 | `src/lib/sms.ts` | SMS gateways (BulkSMSBD, SSL Wireless, webhook) — off until `PHONE_OTP_ENABLED` |
 | `src/lib/sessions.ts` | Refresh-token rules: current / retry after a lost response / reused (stolen) |
 | `src/lib/users.ts` | User row → public JSON (`publicUser`, incl. `pro_until`/`pro_active`) |
+| `src/lib/delete-business.ts` | Deletes books with all their rows and files (used by account and book deletion) |
 | `src/lib/validate.ts` | zod schemas: business (incl. `kind` and `config`), party, product, transaction, push/pull, contact |
 | `src/lib/referral.ts` | Referral rules (`REFERRAL`), code generator, points balance, decide/sweep referrals |
 | `src/routes/auth.ts` | `/v1/auth/*` — email code login, refresh, logout |
 | `src/routes/account.ts` | `/v1/account*` — profile, export, phone verify, sessions, **account deletion** (`deleteUserEverything`) |
-| `src/routes/business.ts` | `/v1/businesses` — list, link, update shop profile |
+| `src/routes/business.ts` | `/v1/businesses` — list, link (first book), create another book, update the profile, delete a book |
 | `src/routes/sync.ts` | `/v1/businesses/:id/sync/push|pull` — offline sync |
 | `src/routes/referral.ts` | `/v1/referral*` — code, apply, redeem |
 | `src/routes/public.ts` | `/v1/public/contact` — contact form (website + app) |
@@ -102,16 +103,16 @@ money lent or borrowed. Works with no internet and syncs automatically when onli
 | Path | What |
 |---|---|
 | `HisabApp.kt`, `MainActivity.kt` | Application (creates `AppContainer`), single activity |
-| `AppContainer.kt` | Manual DI: settings, Room DB, network, repositories, sync scheduler; reads the Play install referrer once |
+| `AppContainer.kt` | Manual DI: settings, the open book's Room DB / ledger / backup (`show`), network, repositories, sync scheduler; reads the Play install referrer once |
 | `core/` | `Money` (paisa ⇄ ৳, Bengali digits, number-field cleaning), `Dates` (Asia/Dhaka, `today()` flow), `Ids` (UUIDs), `Limits` (same maximum lengths/amounts as the server's `validate.ts`) |
 | `domain/Types.kt` | Enums: `PartyType`, `TxType`, `PayMethod`, `SyncState`; `Ledger` rules |
 | `domain/Book.kt` | What the account is (`BookKind`: shop / personal / mess) and its own lists (`BookConfig`: categories, income sources, family members; added and hidden items; budgets; monthly bills) |
 | `domain/Plan.kt` | `BudgetUse` (80% / 100% levels) and `BillItem` (monthly bill: due date, next month, when to remind) |
 | `domain/Memo.kt` | Several products in one entry: spread the paid money, merge the rows, receipt number |
-| `data/local/` | Room: `AppDatabase` (v3 + migrations), `Entities` (parties, products, transactions), `LedgerDao` |
-| `data/prefs/SettingsStore.kt` | DataStore: language, business profile (incl. book kind and lists), auth tokens, sync cursors, reminders, app lock (hashed PIN), referral codes, last review request |
+| `data/local/` | Room: `AppDatabase` (v3 + migrations), `BookDatabases` (one database file per book), `Entities` (parties, products, transactions), `LedgerDao` |
+| `data/prefs/SettingsStore.kt` | DataStore: language, every book on the phone (`BookSlot`: profile incl. kind and lists, database file, sync cursors; one is open), auth tokens, reminders, app lock (hashed PIN), referral codes, last review request |
 | `data/remote/` | `HisabApi` (Retrofit endpoints), `Network` (OkHttp, auth, `apiErrorCode()`), `TokenAuthenticator` (token refresh; only a 401 from `/refresh` signs out), `dto/Dtos.kt` |
-| `data/repo/` | `AuthRepository`, `BookRepository` (own lists, budgets, monthly bills), `BackupRepository` (JSON backup file: write, check, restore what is missing), `AppLock` (PIN check, waiting after wrong PINs, 30-second rule), `UsageStats` (counts of used features and the last crash, sent once a day unless switched off), `LedgerRepository`, `SyncEngine` (push/pull), `ReferralRepository`, `Mappers` |
+| `data/repo/` | `AuthRepository`, `BooksRepository` (add, open, delete a book), `BookRepository` (own lists, budgets, monthly bills), `BackupRepository` (JSON backup file: write, check, restore what is missing), `AppLock` (PIN check, waiting after wrong PINs, 30-second rule), `UsageStats` (counts of used features and the last crash, sent once a day unless switched off), `LedgerRepository`, `SyncEngine` (push/pull of every book; finds books made or deleted on another phone), `ReferralRepository`, `Mappers` |
 | `sync/` | `SyncWorker` (WorkManager sync), `SyncScheduler`, `ReminderWorker` (daily due reminders), `ConnectivityObserver` |
 | `ui/nav/AppNav.kt` | Navigation graph + `Routes`; `LockedAppRoot` shows the lock screen in place of the app |
 | `ui/screens/…` | Screens (see [routes](#screens-and-routes)) |
@@ -121,7 +122,7 @@ money lent or borrowed. Works with no internet and syncs automatically when onli
 | `ui/theme/` | Colours, typography, theme |
 | `util/` | `Share` (WhatsApp/SMS/email/Play links, **`PLAY_PACKAGE`**), `PdfStatement`, `PdfReceipt` (sale receipt), `PdfMonthReport` (personal month report), `Review` (Play In-App Review + when to ask), `Exporter` (Excel, CSV, backup JSON), `Xlsx` (small .xlsx writer), `Messages` (reminder texts), `InstallReferrer`, `ReferralCode`, `Biometric` (fingerprint/face prompt) |
 
-Other Android folders: `app/src/test/` (JVM tests: rules, token refresh, and with Robolectric the real Room database + upgrades from version 1, sale screen, receipt, personal book screens and month PDF, budget and bills, bill reminder, backup file and restore, Excel file, app lock), `app/schemas/` (exported Room schemas — commit every new version), `app/src/androidTest/` (`ScreenshotTour`, `GuideTour` UI tours + `DemoData`),
+Other Android folders: `app/src/test/` (JVM tests: rules, token refresh, and with Robolectric the real Room database + upgrades from version 1, sale screen, receipt, personal book screens and month PDF, budget and bills, bill reminder, several books and their sync, backup file and restore, Excel file, app lock), `app/schemas/` (exported Room schemas — commit every new version), `app/src/androidTest/` (`ScreenshotTour`, `GuideTour` UI tours + `DemoData`),
 `tools/` (`strings_source.py` + `gen_strings.py`, `screenshot-tour.sh`, `guide-tour.sh`), `gradle/libs.versions.toml` (dependency versions).
 
 ---
@@ -138,6 +139,8 @@ Other Android folders: `app/src/test/` (JVM tests: rules, token refresh, and wit
  │ WorkManager SyncWorker         │                 │ Cron cleanup                 │
  └───────────────────────────────┘                 └──────────────────────────────┘
 ```
+- An account can have up to 10 books (shop, personal …). Each has its own database file on the phone and its own `business_id` on the server,
+  so entries never mix. All of them sync, not only the open one; a book the server refuses does not stop the others.
 - Every row has a UUID created on the phone → retries never create duplicates (`ON CONFLICT DO NOTHING`).
 - Each push is one atomic D1 batch; each table row gets a `server_seq`, and pull returns rows after the client's cursor.
 - Customers/products use last-write-wins on `updated_at`; transactions are immutable.
@@ -171,7 +174,9 @@ Auth: `Authorization: Bearer <access_token>` (JWT, 15 min) unless marked *none*.
 | `DELETE` | `/v1/account` | Bearer | — | `{ok, deleted_businesses}` — deletes everything | app, website |
 | `GET` | `/v1/businesses` | Bearer | — | `{businesses: [business]}` | app |
 | `POST` | `/v1/businesses/link` | Bearer | business `{id, name, owner_name, phone, address, business_type, opening_cash_paisa, kind?, config?, updated_at}` | business — `201` new, `200` existing | app |
+| `POST` | `/v1/businesses` | Bearer | business (as above) | business — `201` new, `200` when this id is already the account's; `409 too_many_books` over 10 | app |
 | `PUT` | `/v1/businesses/:id` | Bearer (member) | business (same `id`) | business | app |
+| `DELETE` | `/v1/businesses/:id` | Bearer (owner) | — | `{ok}` — deletes the book and everything in it; `409 last_book` for the only one | app |
 | `POST` | `/v1/businesses/:id/sync/push` | Bearer (member, not viewer) + `Idempotency-Key` header | `{device_id, parties[], products[], transactions[]}` (≤500 each; a transaction may carry `memo_id`, `member`) | `{ok, accepted{…}, rejected[{entity,id,reason}]}` | app (`SyncEngine`) |
 | `POST` | `/v1/businesses/:id/sync/pull` | Bearer (member) | `{cursors{parties,products,transactions}, limit≤1000}` | `{business, parties, products, transactions, cursors, has_more}` | app (`SyncEngine`) |
 | `POST` | `/v1/public/contact` | none | `{name, phone?, email?, subject, message, source, website}` (`website` = honeypot) | `{ok, id}` | app, website |
@@ -244,7 +249,7 @@ The app maps codes to Bangla/English messages (`authErrorText`, `referralErrorTe
 Apply locally: `cd backend && npx wrangler d1 migrations apply hisabbondhu --local`. Production: the Backend workflow applies them on `main`.
 
 ### Phone — Room (`data/local/`, version 3)
-`parties`, `products`, `transactions` (+ `syncState` per row; `memoId` since version 2, `MIGRATION_1_2`; `member` since version 3, `MIGRATION_2_3`). Settings, tokens and cursors live in DataStore (`SettingsStore`).
+One file per book: `hisabbondhu.db` (the first) and `hisabbondhu-<book id>.db`. Each holds `parties`, `products`, `transactions` (+ `syncState` per row; `memoId` since version 2, `MIGRATION_1_2`; `member` since version 3, `MIGRATION_2_3`). Settings, tokens and cursors live in DataStore (`SettingsStore`).
 
 ---
 
@@ -260,8 +265,9 @@ Apply locally: `cd backend && npx wrangler d1 migrations apply hisabbondhu --loc
 | `txNew/{type}?partyId&productId&billId` · `tx/{id}` · `transactions` | `tx/TxEntryScreen` (+ `TxEntryViewModel`; several products, receipt after saving) · `TxDetailScreen` (whole memo, receipt PDF) · `TransactionsScreen` |
 | `reports` | `reports/ReportsScreen`; personal book: `reports/PersonalReportScreen` (month, categories, members, PDF) |
 | `more` | `more/MoreScreen` (+ `RestoreBackup`: pick a backup file and add what is missing) |
+| `bookNew` | `BusinessSetupScreen` (new book). The list of books is `books/BooksSheet` (tap the name on the home page, or More) |
 | `lists` | `lists/ListsScreen` — own categories, income sources, family members (+ `CategoryComponents`) |
-| `business` · `profile` · `account` | `BusinessSetupScreen` (edit) · `ProfileScreen` (edit) · `more/AccountScreen` |
+| `business` · `profile` · `account` | `BusinessSetupScreen` (edit; deletes a book when there are several) · `ProfileScreen` (edit) · `more/AccountScreen` |
 | `budget` | `plan/BudgetScreen` — monthly budget, all spending and by category (personal books) |
 | `bills` · `billEdit?id=` | `plan/BillsScreen` — monthly bills: pay (opens the expense screen filled in), skip, edit |
 | `appLock` | `lock/AppLockScreen` (settings); the lock itself is `lock/LockScreen` + `PinPad` |

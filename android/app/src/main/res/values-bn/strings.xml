@@ -652,4 +652,16 @@
     <string name="restore_too_big">ফাইলটি অনেক বড়, এটি ব্যাকআপ ফাইল নয়।</string>
     <string name="restore_other_kind">এই ব্যাকআপ অন্য ধরনের খাতার (দোকান বা ব্যক্তিগত), তাই এখানে যোগ করা যাবে না।</string>
     <string name="restore_cannot_open">ফাইলটি খোলা যায়নি। আবার বাছাই করুন।</string>
+    <string name="books_title">আমার খাতাগুলো</string>
+    <string name="books_desc">অন্য খাতা খুলুন বা নতুন খাতা বানান</string>
+    <string name="books_switch">খাতা বদলান</string>
+    <string name="books_open_now">এখন খোলা আছে</string>
+    <string name="books_new">নতুন খাতা</string>
+    <string name="books_new_desc">এর হিসাব অন্য খাতা থেকে আলাদা থাকবে</string>
+    <string name="books_make">খাতা বানান</string>
+    <string name="books_full">সর্বোচ্চ ১০টি খাতা রাখা যায়।</string>
+    <string name="books_delete">এই খাতাটি মুছুন</string>
+    <string name="books_delete_title">“%1$s” খাতাটি মুছবেন?</string>
+    <string name="books_delete_message">এই খাতার সব হিসাব, নাম ও পণ্য ফোন ও সার্ভার থেকে মুছে যাবে। ব্যাকআপ ফাইল রাখা না থাকলে আর ফেরত আনা যাবে না। আপনার অন্য খাতাগুলো থাকবে।</string>
+    <string name="books_deleted">খাতাটি মুছে গেছে।</string>
 </resources>
