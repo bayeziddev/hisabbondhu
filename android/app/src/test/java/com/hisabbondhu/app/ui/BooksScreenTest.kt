@@ -14,6 +14,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import com.hisabbondhu.app.HisabApp
+import com.hisabbondhu.app.MainActivity
+import com.hisabbondhu.app.R
 import com.hisabbondhu.app.TestHisabApp
 import com.hisabbondhu.app.data.prefs.BookSlot
 import com.hisabbondhu.app.data.prefs.BusinessProfile
@@ -23,6 +25,7 @@ import com.hisabbondhu.app.ui.nav.AppRoot
 import com.hisabbondhu.app.ui.nav.StartState
 import com.hisabbondhu.app.ui.screens.books.BookList
 import com.hisabbondhu.app.ui.theme.HisabTheme
+import com.hisabbondhu.app.widget.QuickEntryWidget
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -31,6 +34,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -89,6 +93,32 @@ class BooksScreenTest {
         waitTag("tab_products")
         waitText("৭৭৭")
         assertEquals(listOf(77_700L), runBlocking { c.db.dao().allTx() }.map { it.totalPaisa })
+    }
+
+    @Test fun widgetFollowsTheBookAndOpensANewEntry() {
+        val app = ApplicationProvider.getApplicationContext<HisabApp>()
+        val parent = android.widget.FrameLayout(app)
+        fun widget() = runBlocking { QuickEntryWidget.views(app) }.apply(app, parent)
+        fun View.label(id: Int) = findViewById<android.widget.TextView>(id).text.toString()
+        assertEquals("বিক্রি", widget().label(R.id.widget_second_text))
+        runBlocking { c.books.add(BusinessProfile("p1", "নিজের খরচ", "", "", "", "other", 0, 1, kind = "personal")) }
+        val views = widget()
+        assertEquals(listOf("নিজের খরচ", "খরচ", "আয়"), listOf(R.id.widget_title, R.id.widget_expense_text, R.id.widget_second_text).map { views.label(it) })
+        val d = app.resources.displayMetrics.density
+        views.measure(View.MeasureSpec.makeMeasureSpec((250 * d).toInt(), View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec((90 * d).toInt(), View.MeasureSpec.EXACTLY))
+        views.layout(0, 0, views.measuredWidth, views.measuredHeight)
+        val bitmap = Bitmap.createBitmap(views.width, views.height, Bitmap.Config.ARGB_8888)
+        views.draw(Canvas(bitmap))
+        File("build/screen-widget.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+
+        views.findViewById<View>(R.id.widget_expense).performClick()
+        val intent = shadowOf(app).nextStartedActivity
+        assertEquals(TxType.EXPENSE.name, intent.getStringExtra(MainActivity.EXTRA_NEW_ENTRY))
+
+        c.entryToOpen.value = TxType.EXPENSE // what MainActivity does with it
+        compose.setContent { CompositionLocalProvider(LocalBengali provides true) { HisabTheme { AppRoot(c, StartState.Main) } } }
+        waitText("সংরক্ষণ করুন")
+        assertEquals(null, c.entryToOpen.value)
     }
 
     @Test fun listOfBooks() {

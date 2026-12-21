@@ -119,10 +119,11 @@ money lent or borrowed. Works with no internet and syncs automatically when onli
 | `ui/components/Components.kt` | Shared UI: `AppTopBar`, `SectionCard`, `NavRow`, `AmountField`, `ConfirmDialog`, `SyncChip`… |
 | `ui/BookUi.kt` | `LocalBook` and the words, category names and icons for the current book kind |
 | `ui/Labels.kt` | `num()`, `date()`, `money()` helpers (Bangla digits) |
+| `widget/QuickEntryWidget.kt` | Home screen widget: new expense / sale (or income) in the open book; never shows amounts |
 | `ui/theme/` | Colours, typography, theme |
 | `util/` | `Share` (WhatsApp/SMS/email/Play links, **`PLAY_PACKAGE`**), `PdfStatement`, `PdfReceipt` (sale receipt), `PdfMonthReport` (personal month report), `Review` (Play In-App Review + when to ask), `Exporter` (Excel, CSV, backup JSON), `Xlsx` (small .xlsx writer), `Messages` (reminder texts), `InstallReferrer`, `ReferralCode`, `Biometric` (fingerprint/face prompt) |
 
-Other Android folders: `app/src/test/` (JVM tests: rules, token refresh, and with Robolectric the real Room database + upgrades from version 1, sale screen, receipt, personal book screens and month PDF, budget and bills, bill reminder, several books and their sync, backup file and restore, Excel file, app lock), `app/schemas/` (exported Room schemas — commit every new version), `app/src/androidTest/` (`ScreenshotTour`, `GuideTour` UI tours + `DemoData`),
+Other Android folders: `app/src/test/` (JVM tests: rules, token refresh, and with Robolectric the real Room database + upgrades from version 1, sale screen, receipt, personal book screens and month PDF, budget and bills, bill reminder, several books and their sync, home screen widget, backup file and restore, Excel file, app lock), `app/schemas/` (exported Room schemas — commit every new version), `app/src/androidTest/` (`ScreenshotTour`, `GuideTour` UI tours + `DemoData`),
 `tools/` (`strings_source.py` + `gen_strings.py`, `screenshot-tour.sh`, `guide-tour.sh`), `gradle/libs.versions.toml` (dependency versions).
 
 ---

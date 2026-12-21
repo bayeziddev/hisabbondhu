@@ -5,4 +5,6 @@
     <color name="brand_blue">#1971C2</color>
     <color name="paper">#F8F9FA</color>
     <color name="night_bg">#0F1513</color>
+    <color name="widget_bg">#FFFFFF</color>
+    <color name="widget_text">#212529</color>
 </resources>

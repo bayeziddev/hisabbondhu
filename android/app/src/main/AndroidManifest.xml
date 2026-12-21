@@ -43,6 +43,18 @@
             </intent-filter>
         </activity>
 
+        <receiver
+            android:name=".widget.QuickEntryWidget"
+            android:exported="false"
+            android:label="@string/widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/quick_entry_widget" />
+        </receiver>
+
         <!-- Persists the per-app language on Android 12 and below. -->
         <service
             android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"

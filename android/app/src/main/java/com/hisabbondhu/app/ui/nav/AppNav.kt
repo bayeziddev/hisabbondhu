@@ -24,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.ViewModel
@@ -46,6 +47,7 @@ import com.hisabbondhu.app.data.prefs.LockSettings
 import com.hisabbondhu.app.domain.PartyType
 import com.hisabbondhu.app.domain.TxType
 import com.hisabbondhu.app.ui.Book
+import com.hisabbondhu.app.ui.LocalBengali
 import com.hisabbondhu.app.ui.LocalBook
 import com.hisabbondhu.app.ui.appContainer
 import com.hisabbondhu.app.ui.screens.home.HomeScreen
@@ -78,6 +80,8 @@ import com.hisabbondhu.app.ui.screens.tx.TransactionsScreen
 import com.hisabbondhu.app.ui.screens.tx.TxDetailScreen
 import com.hisabbondhu.app.ui.screens.tx.TxEntryScreen
 import com.hisabbondhu.app.ui.toBook
+import com.hisabbondhu.app.widget.QuickEntryWidget
+import kotlinx.coroutines.flow.filterNotNull
 
 enum class StartState { Language, Auth, Profile, Setup, Main }
 
@@ -181,6 +185,8 @@ private fun MainNav() {
         val owner = remember { screens.owner(open.file) }
         LaunchedEffect(Unit) { screens.keepOnly(open.file) }
         val book = remember(open.profile) { open.profile.toBook() }
+        val context = LocalContext.current
+        LaunchedEffect(open.profile.name, open.profile.kind, LocalBengali.current) { QuickEntryWidget.refresh(context) }
         CompositionLocalProvider(LocalBook provides book, LocalViewModelStoreOwner provides owner) { BookNav(book) }
     }
 }
@@ -208,8 +214,15 @@ private fun BookNav(book: Book) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
-    val usage = appContainer().usage
-    LaunchedEffect(route) { route?.let(usage::screen) }
+    val container = appContainer()
+    LaunchedEffect(route) { route?.let(container.usage::screen) }
+    // After the graph is set (this effect runs once the NavHost below is composed).
+    LaunchedEffect(Unit) {
+        container.entryToOpen.filterNotNull().collect { type ->
+            container.entryToOpen.value = null
+            nav.navigate(Routes.txNew(type)) { launchSingleTop = true }
+        }
+    }
     val showBar = tabs.any { it.route == route }
 
     Scaffold(

@@ -15,6 +15,7 @@ import com.hisabbondhu.app.data.repo.LedgerRepository
 import com.hisabbondhu.app.data.repo.ReferralRepository
 import com.hisabbondhu.app.data.repo.SyncEngine
 import com.hisabbondhu.app.data.repo.UsageStats
+import com.hisabbondhu.app.domain.TxType
 import com.hisabbondhu.app.sync.ConnectivityObserver
 import com.hisabbondhu.app.sync.SyncScheduler
 import com.hisabbondhu.app.util.ReceiptData
@@ -24,6 +25,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -39,6 +41,9 @@ class AppContainer(app: Application) {
 
     @Volatile
     private var loggedIn = false
+
+    /** A new entry asked for from outside (home screen widget); the main screen opens it once it is shown. */
+    val entryToOpen = MutableStateFlow<TxType?>(null)
 
     private val onLocalChange = { if (loggedIn) scheduler.requestSync() }
 

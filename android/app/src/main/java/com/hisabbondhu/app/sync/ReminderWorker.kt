@@ -65,8 +65,8 @@ data class NotifiedBook(val index: Int = 0, val file: String? = null, val name: 
 object Notifications {
     const val CHANNEL_REMINDERS = "reminders"
 
-    /** Below Android 13 the in-app language only applies to activities, so workers must ask for it. */
-    private fun localized(context: Context): Context {
+    /** Below Android 13 the in-app language only applies to activities, so workers and widgets must ask for it. */
+    fun localized(context: Context): Context {
         val locales = LocaleManagerCompat.getApplicationLocales(context)
         if (locales.isEmpty) return context
         val config = Configuration(context.resources.configuration).apply { setLocale(locales[0]) }

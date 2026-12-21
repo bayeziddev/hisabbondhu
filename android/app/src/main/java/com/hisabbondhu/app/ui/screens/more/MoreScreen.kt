@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.SupportAgent
 import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -77,6 +78,7 @@ import com.hisabbondhu.app.ui.components.SectionCard
 import com.hisabbondhu.app.ui.nav.Routes
 import com.hisabbondhu.app.ui.screens.books.BooksSheet
 import com.hisabbondhu.app.util.Share
+import com.hisabbondhu.app.widget.QuickEntryWidget
 import kotlinx.coroutines.launch
 
 @Composable
@@ -91,6 +93,7 @@ fun MoreScreen(nav: NavHostController) {
     val usageOn by container.settings.usageEnabled.collectAsStateWithLifecycle(initialValue = true)
     val book = LocalBook.current
     var showLanguage by remember { mutableStateOf(false) }
+    val canAddWidget = remember { QuickEntryWidget.canAdd(context) }
     var showBooks by remember { mutableStateOf(false) }
     if (showBooks) BooksSheet(nav) { showBooks = false }
     val bengali = LocalBengali.current
@@ -183,6 +186,10 @@ fun MoreScreen(nav: NavHostController) {
                         },
                     ) { scope.launch { container.settings.setRemindersEnabled(!reminders) } }
                     RowDivider()
+                    if (canAddWidget) {
+                        NavRow(Icons.Rounded.Widgets, stringResource(R.string.widget_add), stringResource(R.string.widget_desc), tag = "nav_widget") { QuickEntryWidget.add(context) }
+                        RowDivider()
+                    }
                     NavRow(
                         Icons.Rounded.BarChart,
                         stringResource(R.string.usage_title),

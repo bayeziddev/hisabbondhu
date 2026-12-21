@@ -664,4 +664,7 @@
     <string name="books_delete_title">“%1$s” খাতাটি মুছবেন?</string>
     <string name="books_delete_message">এই খাতার সব হিসাব, নাম ও পণ্য ফোন ও সার্ভার থেকে মুছে যাবে। ব্যাকআপ ফাইল রাখা না থাকলে আর ফেরত আনা যাবে না। আপনার অন্য খাতাগুলো থাকবে।</string>
     <string name="books_deleted">খাতাটি মুছে গেছে।</string>
+    <string name="widget_name">ঝটপট হিসাব</string>
+    <string name="widget_desc">হোম স্ক্রিন থেকে এক চাপে খরচ লিখুন</string>
+    <string name="widget_add">হোম স্ক্রিনে উইজেট দিন</string>
 </resources>

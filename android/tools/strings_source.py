@@ -718,4 +718,7 @@ S = {
 "books_delete_title": ("Delete “%1$s”?", "“%1$s” খাতাটি মুছবেন?"),
 "books_delete_message": ("All entries, names and products in this book will be deleted from your phones and the server. They cannot be brought back unless you saved a backup file. Your other books stay.", "এই খাতার সব হিসাব, নাম ও পণ্য ফোন ও সার্ভার থেকে মুছে যাবে। ব্যাকআপ ফাইল রাখা না থাকলে আর ফেরত আনা যাবে না। আপনার অন্য খাতাগুলো থাকবে।"),
 "books_deleted": ("The book was deleted.", "খাতাটি মুছে গেছে।"),
+"widget_name": ("Quick entry", "ঝটপট হিসাব"),
+"widget_desc": ("Write an expense from the home screen with one tap", "হোম স্ক্রিন থেকে এক চাপে খরচ লিখুন"),
+"widget_add": ("Add widget to home screen", "হোম স্ক্রিনে উইজেট দিন"),
 }

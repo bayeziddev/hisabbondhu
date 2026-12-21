@@ -1,5 +1,6 @@
 package com.hisabbondhu.app
 
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
@@ -19,6 +20,7 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hisabbondhu.app.data.prefs.LockSettings
+import com.hisabbondhu.app.domain.TxType
 import com.hisabbondhu.app.ui.LocalBengali
 import com.hisabbondhu.app.ui.nav.LockedAppRoot
 import com.hisabbondhu.app.ui.nav.StartState
@@ -38,10 +40,7 @@ class MainActivity : AppCompatActivity() {
         splash.setKeepOnScreenCondition { !ready }
 
         val container = (application as HisabApp).container
-        // A tapped reminder opens the book it is about.
-        if (savedInstanceState == null) intent.getStringExtra(EXTRA_BOOK)?.let { file ->
-            container.appScope.launch { container.books.open(file) }
-        }
+        if (savedInstanceState == null) follow(intent)
         val startFlow = combine(
             container.settings.languageChosen,
             container.settings.auth,
@@ -75,8 +74,24 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** The app was already open (singleTask). */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        follow(intent)
+    }
+
+    /** A tapped reminder opens the book it is about; the home screen widget opens a new entry. */
+    private fun follow(intent: Intent) {
+        val container = (application as HisabApp).container
+        val file = intent.getStringExtra(EXTRA_BOOK)
+        val type = TxType.entries.firstOrNull { it.name == intent.getStringExtra(EXTRA_NEW_ENTRY) }
+        if (file != null) container.appScope.launch { container.books.open(file) }
+        if (type != null) container.entryToOpen.value = type
+    }
+
     companion object {
         const val EXTRA_BOOK = "book"
+        const val EXTRA_NEW_ENTRY = "new_entry"
     }
 
     /** With the app lock on, the recent-apps picture must not show the accounts. Before Android 13 this also blocks screenshots. */
