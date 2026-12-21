@@ -45,6 +45,7 @@ import java.time.YearMonth
 import java.util.zip.ZipFile
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -134,7 +135,8 @@ class MessScreenTest {
         compose.onNodeWithTag("setup_name").performScrollTo().performTextInput("সবুজ মেস")
         compose.onNodeWithText("শুরু করুন", substring = true).performClick()
         until { runBlocking { c.settings.business.first()?.kind == "mess" } }
-        val v = runBlocking { c.mess.view.first { it.me != null } }
+        // Two stores: "who I am" can arrive a moment before the list with that member in it.
+        val v = runBlocking { withTimeout(5_000) { c.mess.view.first { it.person(it.me) != null } } }
         assertTrue(v.manager)
         assertEquals(v.me, v.members.single().id) // the manager is the first member
     }
