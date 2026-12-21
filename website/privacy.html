@@ -83,6 +83,8 @@ r.setAttribute('data-lang',l);})();
 <p><b>গ্রুপ খাতা (মেস/হোস্টেল):</b> আপনি কোনো মেস খুললে বা যোগ দিলে, সেই মেসের সব হিসাব — সদস্যদের নাম, রুম/সিট, মিল, বাজার, জমা, ভাড়া, বিল, কে কোন এন্ট্রি লিখেছেন এবং কার কত পাওনা-দেনা —
 <b>শুধু সেই মেসের অনুমোদিত সদস্যরা</b> দেখতে পান; এটাই এই সুবিধার উদ্দেশ্য। ম্যানেজার অনুমোদন না দিলে কেউ মেসে ঢুকতে পারে না। সদস্য চাইলে নিজের মোবাইল নম্বর শুধু ম্যানেজারকে দেখাতে পারেন।
 আপনার ব্যক্তিগত খাতা বা দোকানের খাতা কোনো গ্রুপে যায় না। মেস ছাড়লে বা ম্যানেজার সরিয়ে দিলে আর সেই মেসের হিসাব দেখা যায় না।</p>
+<p><b>কানেক্টেড খাতা (দোকান ও ক্রেতা):</b> দোকানদার চাইলে একজন ক্রেতাকে একবার ব্যবহারের কোড পাঠাতে পারেন। ক্রেতা নিজের অ্যাপে কোডটি দিলে তিনি <b>শুধু নিজের হিসাব</b> দেখেন — দোকানের নাম ও মোবাইল, তারিখ, পণ্য, টাকা ও বাকি।
+দোকানদারের নোট, কেনা দাম, অন্য ক্রেতার তথ্য দেখানো হয় না। কোড দিলে দোকানদার ক্রেতার নাম ও মোবাইল নম্বর দেখেন। দুই পক্ষের যে কেউ যেকোনো সময় এটি বন্ধ করতে পারেন।</p>
 <p>আইন অনুযায়ী বাধ্য হলে (যেমন আদালতের বৈধ আদেশ) বা প্রতারণা/নিরাপত্তা ঝুঁকি ঠেকাতে প্রয়োজনীয় সর্বনিম্ন তথ্য প্রকাশ করা হতে পারে।
 আপনি নিজে “শেয়ার” চাপলে মেসেজ বা PDF আপনার বাছাই করা অ্যাপে (WhatsApp, SMS ইত্যাদি) যায় — সেটি আপনার নিয়ন্ত্রণে।</p>
 
@@ -112,6 +114,7 @@ r.setAttribute('data-lang',l);})();
 <tr><td>সাপ্তাহিক দুর্যোগ-পুনরুদ্ধার কপি</td><td>সর্বোচ্চ ৮ সপ্তাহ; অ্যাকাউন্ট মুছলে সঙ্গে সঙ্গে মুছে ফেলা হয়</td></tr>
 <tr><td>ডেটাবেসের স্বয়ংক্রিয় পয়েন্ট-ইন-টাইম ব্যাকআপ (Cloudflare D1)</td><td>৩০ দিন পর নিজে থেকে মুছে যায়</td></tr>
 <tr><td>যোগাযোগ ফর্মের মেসেজ</td><td>সর্বোচ্চ ২ বছর</td></tr>
+<tr><td>কানেক্টেড খাতার সংযোগ</td><td>কোনো এক পক্ষ বন্ধ করা পর্যন্ত, অথবা যেকোনো পক্ষ অ্যাকাউন্ট মুছলে মুছে যায়; অব্যবহৃত কোড ৭ দিন পর আর চলে না</td></tr>
 <tr><td>মেস/গ্রুপ খাতা</td><td>মেস থাকা পর্যন্ত; ম্যানেজার মেস মুছলে সবার জন্য মুছে যায়। কোনো সদস্য অ্যাকাউন্ট মুছলে তার ব্যক্তিগত তথ্য মুছে যায় এবং মেসের হিসাবে তার নাম "প্রাক্তন সদস্য" হয়ে যায় — সংখ্যাগুলো থাকে, যাতে বাকিদের হিসাব ঠিক থাকে</td></tr>
 <tr><td>রেফারেল ও পয়েন্টের তথ্য</td><td>যতদিন অ্যাকাউন্ট থাকে; অ্যাকাউন্ট মুছলে মুছে যায়। শুধু ইমেইলের একমুখী হ্যাশ থেকে যায়, যাতে একই ইমেইলে বারবার রেফারেল বোনাস নেওয়া না যায়</td></tr>
 <tr><td>মুছে ফেলার রেকর্ড</td><td>শুধু ফোন নম্বরের একমুখী হ্যাশ ও তারিখ — প্রমাণ হিসেবে</td></tr>
@@ -174,6 +177,8 @@ When you add a customer from contacts, Android's system picker gives the app onl
 <li><b>SMS gateway (future, when enabled)</b> — only your number and a verification code. No SMS is sent at present.</li>
 <li><b>Google Play</b> — app distribution and updates (Google's own policy applies).</li>
 </ul>
+<p><b>Connected ledger (shop and customer):</b> a shop can send one customer a code that works once. When the customer enters it in their own app, they see <b>only their own account</b> — the shop's name and mobile number, dates, products, amounts and the balance.
+The shop's notes, buying prices and other customers are not shown. By entering the code, the customer lets the shop see their name and mobile number. Either side can end it at any time.</p>
 <p><b>Group ledgers (mess/hostel):</b> when you create or join a mess, all of that mess's records — members' names, room/seat, meals, grocery, deposits, rent, bills, who recorded each entry, and what each member owes or is owed —
 are visible <b>only to that mess's approved members</b>; that is the purpose of the feature. No one can join without the manager's approval. A member can choose to show their mobile number to the manager only.
 Your personal or shop ledgers are never shared with a group. After you leave a mess, or the manager removes you, you can no longer see it.</p>
@@ -207,6 +212,7 @@ Anyone whose details are in a mess can ask the manager, or us, to remove their n
 <tr><td>Weekly disaster-recovery snapshots</td><td>Up to 8 weeks; deleted immediately when the account is deleted</td></tr>
 <tr><td>Automatic point-in-time database backups (Cloudflare D1)</td><td>Expire automatically after 30 days</td></tr>
 <tr><td>Contact form messages</td><td>Up to 2 years</td></tr>
+<tr><td>Connected-ledger links</td><td>Until either side ends it or deletes their account; an unused code stops working after 7 days</td></tr>
 <tr><td>Mess/group ledgers</td><td>As long as the mess exists; deleted for everyone when the manager deletes the mess. When a member deletes their account, their personal data is deleted and their name in the mess becomes "former member" — the figures stay so the other members' accounts remain correct</td></tr>
 <tr><td>Referral and points data</td><td>As long as the account exists; deleted with the account. Only a one-way hash of the email address remains, so the same email cannot claim a referral bonus again</td></tr>
 <tr><td>Deletion records</td><td>Only a one-way hash of the phone number and the date — as proof</td></tr>

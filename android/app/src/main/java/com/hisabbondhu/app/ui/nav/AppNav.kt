@@ -67,6 +67,12 @@ import com.hisabbondhu.app.ui.screens.mess.MessEntryScreen
 import com.hisabbondhu.app.ui.screens.mess.MessHomeScreen
 import com.hisabbondhu.app.ui.screens.mess.MessMonthScreen
 import com.hisabbondhu.app.ui.screens.mess.MessBoardScreen
+import com.hisabbondhu.app.ui.screens.shared.ShareLedgerScreen
+import com.hisabbondhu.app.ui.screens.shared.SharedLedgerScreen
+import com.hisabbondhu.app.ui.screens.shared.SharedLedgersScreen
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import com.hisabbondhu.app.ui.screens.mess.MessRulesScreen
 import com.hisabbondhu.app.ui.screens.more.AccountScreen
 import com.hisabbondhu.app.ui.screens.more.ContactScreen
@@ -139,6 +145,12 @@ object Routes {
     const val MEALS = "meals"
     const val MESS_RULES = "messRules"
     const val MESS_BOARD = "messBoard"
+    const val SHARED = "shared"
+    const val SHARED_LEDGER = "sharedLedger/{id}"
+    fun sharedLedger(id: String) = "sharedLedger/$id"
+    const val SHARE_LEDGER = "shareLedger/{id}"
+    /** [id]: the customer who may see their own account. */
+    fun shareLedger(id: String) = "shareLedger/$id"
     const val LISTS = "lists"
     const val BUDGET = "budget"
     const val BILLS = "bills"
@@ -257,6 +269,12 @@ private fun BookNav(book: Book) {
             nav.navigate(Routes.txNew(type)) { launchSingleTop = true }
         }
     }
+    // Installed from a shop's invitation: straight to where the code is entered.
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.Main) {
+            if (container.settings.khataFromInstall.first() != null) nav.navigate(Routes.SHARED) { launchSingleTop = true }
+        }
+    }
     val showBar = tabs.any { it.route == route }
 
     Scaffold(
@@ -325,6 +343,9 @@ private fun BookNav(book: Book) {
             }
             composable(Routes.MESS_RULES) { MessRulesScreen(nav) }
             composable(Routes.MESS_BOARD) { MessBoardScreen(nav) }
+            composable(Routes.SHARED) { SharedLedgersScreen(nav) }
+            composable(Routes.SHARED_LEDGER) { SharedLedgerScreen(nav) }
+            composable(Routes.SHARE_LEDGER) { ShareLedgerScreen(nav) }
             composable(Routes.LISTS) { ListsScreen(nav) }
             composable(Routes.BUDGET) { BudgetScreen(nav) }
             composable(Routes.BILLS) { BillsScreen(nav) }

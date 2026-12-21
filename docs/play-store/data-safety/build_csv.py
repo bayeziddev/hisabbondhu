@@ -23,7 +23,8 @@ APP, ACCOUNT, DEV_COMMS, SECURITY, MARKETING, ANALYTICS = (
 )
 # data type -> (category question, required?, collection purposes). Nothing is shared with third parties.
 # Mess/group ledgers are shown only to the group's approved members, who joined on purpose: a user-initiated
-# transfer the user expects, which Play does not count as "sharing".
+# transfer the user expects, which Play does not count as "sharing". The same goes for a connected ledger: the shop
+# sends the code, and the customer is told before entering it that the shop will see their name and mobile number.
 TYPES = {
     "PSL_NAME":         ("PSL_DATA_TYPES_PERSONAL", True,  [APP, ACCOUNT, DEV_COMMS, MARKETING]),
     "PSL_EMAIL":        ("PSL_DATA_TYPES_PERSONAL", True,  [APP, ACCOUNT, DEV_COMMS, SECURITY, MARKETING]),

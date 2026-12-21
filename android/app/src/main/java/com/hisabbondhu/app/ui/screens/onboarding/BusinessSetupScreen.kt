@@ -119,6 +119,8 @@ fun BusinessSetupScreen(editMode: Boolean = false, newBook: Boolean = false, joi
             joining = true
             kindKey = BookKind.MESS.key
         }
+        // Came to see their account at a shop: most likely not a shop themselves.
+        if (!editMode && !newBook && !joining && !loaded && container.settings.khataFromInstall.first() != null) kindKey = BookKind.PERSONAL.key
         loaded = true
     }
 

@@ -203,8 +203,9 @@ class PersonalBookScreenTest {
         shot("report-2")
 
         compose.onNodeWithTag("tab_more").performClick()
-        compose.waitUntilAtLeastOneExists(hasTestTag("nav_lists"), 5_000)
+        compose.waitUntilAtLeastOneExists(hasTestTag("nav_shared"), 5_000)
         shot("more")
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasTestTag("nav_lists"))
         compose.onNodeWithTag("nav_lists").performClick()
         waitFor("খাত ও পরিবার")
         shot("lists")

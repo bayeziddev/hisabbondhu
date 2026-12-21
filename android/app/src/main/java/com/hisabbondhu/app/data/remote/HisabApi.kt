@@ -29,6 +29,9 @@ import com.hisabbondhu.app.data.remote.dto.ReferralSummary
 import com.hisabbondhu.app.data.remote.dto.RefreshRequest
 import com.hisabbondhu.app.data.remote.dto.ReportRequest
 import com.hisabbondhu.app.data.remote.dto.RoleRequest
+import com.hisabbondhu.app.data.remote.dto.PartyShareDto
+import com.hisabbondhu.app.data.remote.dto.SharedLedgerDto
+import com.hisabbondhu.app.data.remote.dto.SharedLedgerList
 import com.hisabbondhu.app.data.remote.dto.UsageRequest
 import com.hisabbondhu.app.data.remote.dto.UserResponse
 import com.hisabbondhu.app.data.remote.dto.VerifyOtpRequest
@@ -119,6 +122,24 @@ interface HisabApi {
 
     @POST("v1/mess/{id}/report")
     suspend fun reportMess(@Path("id") id: String, @Body body: ReportRequest): OkResponse
+
+    @GET("v1/shared")
+    suspend fun sharedLedgers(): SharedLedgerList
+
+    @POST("v1/shared/join")
+    suspend fun joinShared(@Body body: CodeRequest): SharedLedgerDto
+
+    @GET("v1/shared/party/{business}/{party}")
+    suspend fun partyShare(@Path("business") business: String, @Path("party") party: String): PartyShareDto
+
+    @PUT("v1/shared/party/{business}/{party}")
+    suspend fun makePartyShare(@Path("business") business: String, @Path("party") party: String): PartyShareDto
+
+    @GET("v1/shared/{id}")
+    suspend fun sharedLedger(@Path("id") id: String): SharedLedgerDto
+
+    @DELETE("v1/shared/{id}")
+    suspend fun endShared(@Path("id") id: String): OkResponse
 
     @DELETE("v1/account")
     suspend fun deleteAccount(): OkResponse

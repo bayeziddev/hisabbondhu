@@ -27,6 +27,7 @@ class AuthRepository(
     private val network: Network,
     private val scheduler: SyncScheduler,
     private val syncEngine: SyncEngine,
+    private val onWipe: () -> Unit = {},
 ) {
     suspend fun requestOtp(email: String): OtpRequestResponse =
         network.api.requestOtp(OtpRequest(email.trim().lowercase()))
@@ -123,6 +124,7 @@ class AuthRepository(
             (settings.allBooks().map { it.file } + BookSlot.MAIN_FILE).distinct().forEach { databases.clear(it) }
             settings.clearAll(keepLanguage = true)
             network.onTokensChanged(null)
+            onWipe()
         }
     }
 }

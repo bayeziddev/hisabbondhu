@@ -36,6 +36,7 @@ class ReferralRepository(
         val referrer = InstallReferrer.read(context)
         InstallReferrer.parse(referrer)?.let { settings.setReferralFromInstall(it) }
         InstallReferrer.parseMess(referrer)?.let { settings.setMessFromInstall(it) }
+        InstallReferrer.parseKhata(referrer)?.let { settings.setKhataFromInstall(it) }
         settings.setInstallReferrerChecked()
     }
 

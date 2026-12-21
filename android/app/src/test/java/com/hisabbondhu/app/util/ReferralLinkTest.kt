@@ -24,6 +24,8 @@ class ReferralLinkTest {
         assertNull(InstallReferrer.parse(null))
         assertNull(InstallReferrer.parse(""))
         assertNull(InstallReferrer.parse("preref=K7M2QX"))
+        assertEquals("K7M2QX", InstallReferrer.parseKhata("khata%3DK7M2QX"))
+        assertNull(InstallReferrer.parse("khata%3DK7M2QX"))
     }
 
     @Test

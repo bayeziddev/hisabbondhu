@@ -340,3 +340,45 @@ data class UsageRequest(
 
 @Serializable
 data class CrashDto(@SerialName("app_version") val appVersion: String, val android: Int, val trace: String)
+
+/** One line of a connected ledger, as the shop wrote it. [delta]: what it adds to what the customer owes. */
+@Serializable
+data class SharedEntryDto(
+    val id: String,
+    val type: String,
+    val product: String? = null,
+    val unit: String? = null,
+    @SerialName("qty_milli") val qtyMilli: Long = 0,
+    @SerialName("total_paisa") val totalPaisa: Long = 0,
+    @SerialName("paid_paisa") val paidPaisa: Long = 0,
+    @SerialName("delta_paisa") val deltaPaisa: Long = 0,
+    @SerialName("occurred_at") val occurredAt: Long = 0,
+    val cancelled: Boolean = false,
+)
+
+/** My account in somebody's book. [balancePaisa] above zero: I owe them. */
+@Serializable
+data class SharedLedgerDto(
+    val id: String,
+    val name: String = "",
+    val phone: String? = null,
+    @SerialName("synced_at") val syncedAt: Long? = null,
+    @SerialName("balance_paisa") val balancePaisa: Long = 0,
+    /** What was owed before the first entry; already in the balance. */
+    @SerialName("opening_paisa") val openingPaisa: Long = 0,
+    val entries: List<SharedEntryDto> = emptyList(),
+)
+
+@Serializable
+data class SharedLedgerList(val ledgers: List<SharedLedgerDto> = emptyList())
+
+/** Who sees the account of one customer: nobody ([id] null), a code that waits, or a person. */
+@Serializable
+data class PartyShareDto(
+    val id: String? = null,
+    val code: String? = null,
+    @SerialName("share_url") val shareUrl: String? = null,
+    @SerialName("joined_at") val joinedAt: Long? = null,
+    val name: String? = null,
+    val phone: String? = null,
+)

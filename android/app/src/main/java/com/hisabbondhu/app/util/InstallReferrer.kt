@@ -19,6 +19,9 @@ object InstallReferrer {
     /** The invitation to a mess: &referrer=mess%3DCODE. */
     fun parseMess(referrer: String?): String? = parse(referrer, "mess")
 
+    /** A shop that shares an account: &referrer=khata%3DCODE. */
+    fun parseKhata(referrer: String?): String? = parse(referrer, "khata")
+
     fun parse(referrer: String?, key: String = "ref"): String? {
         if (referrer.isNullOrBlank()) return null
         val decoded = runCatching { URLDecoder.decode(referrer, "UTF-8") }.getOrDefault(referrer)

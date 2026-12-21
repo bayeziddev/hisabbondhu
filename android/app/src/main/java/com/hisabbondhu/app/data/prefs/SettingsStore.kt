@@ -152,6 +152,7 @@ class SettingsStore(private val context: Context) : TokenStore {
         val referralFromInstall = stringPreferencesKey("referral_from_install")
         val referralRetry = stringPreferencesKey("referral_retry")
         val messFromInstall = stringPreferencesKey("mess_from_install")
+        val khataFromInstall = stringPreferencesKey("khata_from_install")
         val messWaiting = booleanPreferencesKey("mess_waiting")
         val noticesSeen = longPreferencesKey("notices_seen")
         val installReferrerChecked = booleanPreferencesKey("install_referrer_checked")
@@ -478,6 +479,13 @@ class SettingsStore(private val context: Context) : TokenStore {
 
     suspend fun setMessFromInstall(code: String?) = context.dataStore.edit {
         if (code == null) it.remove(K.messFromInstall) else it[K.messFromInstall] = code
+    }
+
+    /** Code for a connected ledger from an invitation link; forgotten once it is offered. */
+    val khataFromInstall: Flow<String?> = data.map { it[K.khataFromInstall] }.distinctUntilChanged()
+
+    suspend fun setKhataFromInstall(code: String?) = context.dataStore.edit {
+        if (code == null) it.remove(K.khataFromInstall) else it[K.khataFromInstall] = code
     }
 
     /** Asked to join a mess and not let in yet: every sync looks whether the mess is there now. */

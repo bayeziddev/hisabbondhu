@@ -37,6 +37,7 @@ import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Policy
 import androidx.compose.material.icons.rounded.Rule
+import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.SupportAgent
@@ -129,6 +130,8 @@ fun MoreScreen(nav: NavHostController) {
             item {
                 SectionCard(contentPadding = PaddingValues(vertical = 8.dp)) {
                     NavRow(Icons.Rounded.LibraryBooks, stringResource(R.string.books_title), stringResource(R.string.books_desc), tag = "nav_books") { showBooks = true }
+                    RowDivider()
+                    NavRow(Icons.Rounded.Storefront, stringResource(R.string.shared_title), stringResource(R.string.shared_desc), tag = "nav_shared") { nav.navigate(Routes.SHARED) }
                     RowDivider()
                     NavRow(
                         Icons.Rounded.CardGiftcard,

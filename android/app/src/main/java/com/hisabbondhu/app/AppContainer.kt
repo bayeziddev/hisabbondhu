@@ -14,6 +14,7 @@ import com.hisabbondhu.app.data.repo.BooksRepository
 import com.hisabbondhu.app.data.repo.LedgerRepository
 import com.hisabbondhu.app.data.repo.MessRepository
 import com.hisabbondhu.app.data.repo.ReferralRepository
+import com.hisabbondhu.app.data.repo.SharedRepository
 import com.hisabbondhu.app.data.repo.SyncEngine
 import com.hisabbondhu.app.data.repo.UsageStats
 import com.hisabbondhu.app.domain.TxType
@@ -78,7 +79,8 @@ class AppContainer(app: Application) {
     val usage = UsageStats(settings, { network.api.usage(it) }, appScope, File(app.filesDir, "crash.txt"))
     val syncEngine = SyncEngine(databases, settings, network.api)
     val books = BooksRepository(databases, settings, network.api, syncEngine, onLocalChange)
-    val auth = AuthRepository(databases, settings, network, scheduler, syncEngine)
+    val shared = SharedRepository(network.api, settings, syncEngine, File(app.cacheDir, "shared"))
+    val auth = AuthRepository(databases, settings, network, scheduler, syncEngine, onWipe = shared::clear)
     val referral = ReferralRepository(network, settings)
 
     /** Reads the Play install referrer once per install (the profile step waits briefly for it). */

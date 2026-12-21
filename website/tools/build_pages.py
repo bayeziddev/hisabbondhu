@@ -165,6 +165,8 @@ PRIV_BN = f"""
 <p><b>গ্রুপ খাতা (মেস/হোস্টেল):</b> আপনি কোনো মেস খুললে বা যোগ দিলে, সেই মেসের সব হিসাব — সদস্যদের নাম, রুম/সিট, মিল, বাজার, জমা, ভাড়া, বিল, কে কোন এন্ট্রি লিখেছেন এবং কার কত পাওনা-দেনা —
 <b>শুধু সেই মেসের অনুমোদিত সদস্যরা</b> দেখতে পান; এটাই এই সুবিধার উদ্দেশ্য। ম্যানেজার অনুমোদন না দিলে কেউ মেসে ঢুকতে পারে না। সদস্য চাইলে নিজের মোবাইল নম্বর শুধু ম্যানেজারকে দেখাতে পারেন।
 আপনার ব্যক্তিগত খাতা বা দোকানের খাতা কোনো গ্রুপে যায় না। মেস ছাড়লে বা ম্যানেজার সরিয়ে দিলে আর সেই মেসের হিসাব দেখা যায় না।</p>
+<p><b>কানেক্টেড খাতা (দোকান ও ক্রেতা):</b> দোকানদার চাইলে একজন ক্রেতাকে একবার ব্যবহারের কোড পাঠাতে পারেন। ক্রেতা নিজের অ্যাপে কোডটি দিলে তিনি <b>শুধু নিজের হিসাব</b> দেখেন — দোকানের নাম ও মোবাইল, তারিখ, পণ্য, টাকা ও বাকি।
+দোকানদারের নোট, কেনা দাম, অন্য ক্রেতার তথ্য দেখানো হয় না। কোড দিলে দোকানদার ক্রেতার নাম ও মোবাইল নম্বর দেখেন। দুই পক্ষের যে কেউ যেকোনো সময় এটি বন্ধ করতে পারেন।</p>
 <p>আইন অনুযায়ী বাধ্য হলে (যেমন আদালতের বৈধ আদেশ) বা প্রতারণা/নিরাপত্তা ঝুঁকি ঠেকাতে প্রয়োজনীয় সর্বনিম্ন তথ্য প্রকাশ করা হতে পারে।
 আপনি নিজে “শেয়ার” চাপলে মেসেজ বা PDF আপনার বাছাই করা অ্যাপে (WhatsApp, SMS ইত্যাদি) যায় — সেটি আপনার নিয়ন্ত্রণে।</p>
 
@@ -194,6 +196,7 @@ PRIV_BN = f"""
 <tr><td>সাপ্তাহিক দুর্যোগ-পুনরুদ্ধার কপি</td><td>সর্বোচ্চ ৮ সপ্তাহ; অ্যাকাউন্ট মুছলে সঙ্গে সঙ্গে মুছে ফেলা হয়</td></tr>
 <tr><td>ডেটাবেসের স্বয়ংক্রিয় পয়েন্ট-ইন-টাইম ব্যাকআপ (Cloudflare D1)</td><td>৩০ দিন পর নিজে থেকে মুছে যায়</td></tr>
 <tr><td>যোগাযোগ ফর্মের মেসেজ</td><td>সর্বোচ্চ ২ বছর</td></tr>
+<tr><td>কানেক্টেড খাতার সংযোগ</td><td>কোনো এক পক্ষ বন্ধ করা পর্যন্ত, অথবা যেকোনো পক্ষ অ্যাকাউন্ট মুছলে মুছে যায়; অব্যবহৃত কোড ৭ দিন পর আর চলে না</td></tr>
 <tr><td>মেস/গ্রুপ খাতা</td><td>মেস থাকা পর্যন্ত; ম্যানেজার মেস মুছলে সবার জন্য মুছে যায়। কোনো সদস্য অ্যাকাউন্ট মুছলে তার ব্যক্তিগত তথ্য মুছে যায় এবং মেসের হিসাবে তার নাম "প্রাক্তন সদস্য" হয়ে যায় — সংখ্যাগুলো থাকে, যাতে বাকিদের হিসাব ঠিক থাকে</td></tr>
 <tr><td>রেফারেল ও পয়েন্টের তথ্য</td><td>যতদিন অ্যাকাউন্ট থাকে; অ্যাকাউন্ট মুছলে মুছে যায়। শুধু ইমেইলের একমুখী হ্যাশ থেকে যায়, যাতে একই ইমেইলে বারবার রেফারেল বোনাস নেওয়া না যায়</td></tr>
 <tr><td>মুছে ফেলার রেকর্ড</td><td>শুধু ফোন নম্বরের একমুখী হ্যাশ ও তারিখ — প্রমাণ হিসেবে</td></tr>
@@ -257,6 +260,8 @@ When you add a customer from contacts, Android's system picker gives the app onl
 <li><b>SMS gateway (future, when enabled)</b> — only your number and a verification code. No SMS is sent at present.</li>
 <li><b>Google Play</b> — app distribution and updates (Google's own policy applies).</li>
 </ul>
+<p><b>Connected ledger (shop and customer):</b> a shop can send one customer a code that works once. When the customer enters it in their own app, they see <b>only their own account</b> — the shop's name and mobile number, dates, products, amounts and the balance.
+The shop's notes, buying prices and other customers are not shown. By entering the code, the customer lets the shop see their name and mobile number. Either side can end it at any time.</p>
 <p><b>Group ledgers (mess/hostel):</b> when you create or join a mess, all of that mess's records — members' names, room/seat, meals, grocery, deposits, rent, bills, who recorded each entry, and what each member owes or is owed —
 are visible <b>only to that mess's approved members</b>; that is the purpose of the feature. No one can join without the manager's approval. A member can choose to show their mobile number to the manager only.
 Your personal or shop ledgers are never shared with a group. After you leave a mess, or the manager removes you, you can no longer see it.</p>
@@ -290,6 +295,7 @@ Anyone whose details are in a mess can ask the manager, or us, to remove their n
 <tr><td>Weekly disaster-recovery snapshots</td><td>Up to 8 weeks; deleted immediately when the account is deleted</td></tr>
 <tr><td>Automatic point-in-time database backups (Cloudflare D1)</td><td>Expire automatically after 30 days</td></tr>
 <tr><td>Contact form messages</td><td>Up to 2 years</td></tr>
+<tr><td>Connected-ledger links</td><td>Until either side ends it or deletes their account; an unused code stops working after 7 days</td></tr>
 <tr><td>Mess/group ledgers</td><td>As long as the mess exists; deleted for everyone when the manager deletes the mess. When a member deletes their account, their personal data is deleted and their name in the mess becomes "former member" — the figures stay so the other members' accounts remain correct</td></tr>
 <tr><td>Referral and points data</td><td>As long as the account exists; deleted with the account. Only a one-way hash of the email address remains, so the same email cannot claim a referral bonus again</td></tr>
 <tr><td>Deletion records</td><td>Only a one-way hash of the phone number and the date — as proof</td></tr>
@@ -347,10 +353,11 @@ TERMS_BN = f"""
 <li>নিজের কোড নিজে ব্যবহার, ভুয়া বা একাধিক অ্যাকাউন্ট, বা অন্য কোনো অপব্যবহার ধরা পড়লে সংশ্লিষ্ট পয়েন্ট বাতিল হতে পারে। অপব্যবহার রোধে মাসিক রেফারেল পুরস্কারের একটি সীমা আছে।</li>
 <li>অ্যাকাউন্ট মুছে ফেললে জমা পয়েন্টও মুছে যায়। আমরা আগে জানিয়ে প্রোগ্রামের নিয়ম, পয়েন্টের পরিমাণ বা Pro-এর বিনিময় বদলাতে অথবা প্রোগ্রাম বন্ধ করতে পারি; ততদিনে চালু হওয়া Pro তার মেয়াদ শেষ পর্যন্ত চলবে।</li>
 </ul>
-<h2>৭. ব্যক্তিগত খাতা ও গ্রুপ খাতা (মেস/হোস্টেল)</h2>
+<h2>৭. ব্যক্তিগত, কানেক্টেড ও গ্রুপ খাতা (মেস/হোস্টেল)</h2>
 <ul>
 <li>ব্যক্তিগত খাতা ফ্রি। দোকানের বাকির খাতাও এখন ফ্রি, দোকানের সংখ্যার কোনো সীমা নেই। পরে সীমা চালু হলে আগে জানানো হবে, আর আগের লেখা হিসাব থেকে যাবে।</li>
 <li>মেস/গ্রুপ খাতায় গ্রুপের <b>সব অনুমোদিত সদস্য পুরো গ্রুপের হিসাব দেখেন</b> — সদস্যদের নাম, মিল, জমা, বাজার, বিল ও কার কত পাওনা-দেনা। গ্রুপে যোগ দিয়ে আপনি এতে সম্মত হন।</li>
+<li>কানেক্টেড খাতার কোড শুধু সেই ক্রেতাকেই পাঠাবেন যার হিসাব; ভুল মানুষকে পাঠালে সঙ্গে সঙ্গে বাতিল করুন। হিসাব লেখেন দোকানদার; ভুল মনে হলে ক্রেতা তাকে জানাবেন। এটি পাওনার আইনি প্রমাণ বা আমাদের দেওয়া নিশ্চয়তা নয়।</li>
 <li>ম্যানেজার শুধু সম্মতি দেওয়া মানুষকেই সদস্য হিসেবে যোগ করবেন। হিসাব সঠিক রাখার দায়িত্ব ম্যানেজার ও সদস্যদের; প্রতিটি এন্ট্রিতে কে লিখেছেন তা দেখা যায়।</li>
 <li>হিসাববন্ধু শুধু হিসাব রাখার টুল — অ্যাপের মাধ্যমে কোনো টাকা লেনদেন হয় না, এবং সদস্যদের মধ্যে টাকা-পয়সার বিরোধে আমরা কোনো পক্ষ নই।</li>
 <li>গ্রুপে অপমানজনক, হয়রানিমূলক বা বেআইনি কিছু লেখা নিষেধ। এমন কিছু দেখলে অ্যাপ থেকে রিপোর্ট করুন; আমরা প্রয়োজনে সংশ্লিষ্ট অ্যাকাউন্ট বা গ্রুপ স্থগিত করতে পারি।</li>
@@ -400,10 +407,11 @@ If paid features are introduced, prices and terms will be shown clearly in advan
 <li>Points may be cancelled if we find self-referral, fake or duplicate accounts, or other abuse. There is a monthly limit on referral rewards to prevent abuse.</li>
 <li>Deleting your account also deletes your points. We may change the programme's rules, the number of points or what they can be exchanged for, or end the programme, with notice; Pro that is already active runs until it expires.</li>
 </ul>
-<h2>7. Personal ledgers and group ledgers (mess/hostel)</h2>
+<h2>7. Personal, connected and group ledgers (mess/hostel)</h2>
 <ul>
 <li>Personal ledgers are free. The shop-dues ledger is also free for now, with no limit on the number of shops. If a limit is added later we will tell you first, and entries you already made will stay.</li>
 <li>In a mess/group ledger, <b>all approved members see the whole group's records</b> — members' names, meals, deposits, grocery, bills and what each member owes or is owed. By joining a group you agree to this.</li>
+<li>Send a connected-ledger code only to the customer whose account it is; if it went to the wrong person, cancel it at once. The shop writes the account; a customer who thinks it is wrong should tell the shop. It is not legal proof of a debt or a guarantee from us.</li>
 <li>A manager may add only people who have agreed to be members. Keeping the records accurate is the responsibility of the manager and the members; every entry shows who recorded it.</li>
 <li>HisabBondhu is only a record-keeping tool — no money moves through the app, and we are not a party to money disputes between members.</li>
 <li>Abusive, harassing or unlawful content in a group is not allowed. Report it from the app; we may suspend the account or group concerned.</li>
