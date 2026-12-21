@@ -667,4 +667,5 @@
     <string name="widget_name">ঝটপট হিসাব</string>
     <string name="widget_desc">হোম স্ক্রিন থেকে এক চাপে খরচ লিখুন</string>
     <string name="widget_add">হোম স্ক্রিনে উইজেট দিন</string>
+    <string name="mess_error_closed">এই মাসের হিসাব বন্ধ। শুধু ম্যানেজার আবার খুলতে পারেন।</string>
 </resources>

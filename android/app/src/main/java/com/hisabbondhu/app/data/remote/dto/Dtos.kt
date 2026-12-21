@@ -77,6 +77,11 @@ data class BusinessDto(
     val kind: String? = null,
     val config: String? = null,
     @SerialName("updated_at") val updatedAt: Long,
+    /** Sent when a mess is made: the member the manager is. */
+    @SerialName("owner_party") val ownerParty: String? = null,
+    /** Only in the list of books: what this account may do there, and which member it is. */
+    val role: String? = null,
+    @SerialName("party_id") val partyId: String? = null,
 )
 
 @Serializable
@@ -93,6 +98,7 @@ data class PartyDto(
     @SerialName("updated_at") val updatedAt: Long,
     val deleted: Boolean = false,
     @SerialName("device_id") val deviceId: String,
+    val extra: String? = null,
 )
 
 @Serializable
@@ -134,6 +140,19 @@ data class TxDto(
     @SerialName("reversal_of") val reversalOf: String? = null,
     @SerialName("memo_id") val memoId: String? = null,
     val member: String? = null,
+    val split: String? = null,
+    val author: String? = null,
+)
+
+@Serializable
+data class MealDto(
+    @SerialName("party_id") val partyId: String,
+    val day: Long,
+    val slots: String,
+    val guests: String,
+    val author: String? = null,
+    @SerialName("updated_at") val updatedAt: Long,
+    @SerialName("device_id") val deviceId: String,
 )
 
 @Serializable
@@ -142,6 +161,7 @@ data class PushRequest(
     val parties: List<PartyDto> = emptyList(),
     val products: List<ProductDto> = emptyList(),
     val transactions: List<TxDto> = emptyList(),
+    val meals: List<MealDto> = emptyList(),
 )
 
 @Serializable
@@ -158,6 +178,7 @@ data class Cursors(
     val parties: Long = 0,
     val products: Long = 0,
     val transactions: Long = 0,
+    val meals: Long = 0,
 )
 
 @Serializable
@@ -169,6 +190,9 @@ data class PullResponse(
     val parties: List<PartyDto> = emptyList(),
     val products: List<ProductDto> = emptyList(),
     val transactions: List<TxDto> = emptyList(),
+    val meals: List<MealDto> = emptyList(),
+    val role: String? = null,
+    @SerialName("party_id") val partyId: String? = null,
     val cursors: Cursors,
     @SerialName("has_more") val hasMore: Boolean = false,
 )
@@ -182,6 +206,82 @@ data class ContactRequest(
     val message: String,
     val source: String = "android",
 )
+
+// ---- Shared mess ----
+
+@Serializable
+data class CodeRequest(val code: String)
+
+@Serializable
+data class JoinResponse(val name: String = "")
+
+/** Someone who wants to join: [name] is the mess for the one who asked, the person for the manager. */
+@Serializable
+data class JoinRequestDto(
+    val id: String,
+    val name: String? = null,
+    val phone: String? = null,
+    @SerialName("created_at") val createdAt: Long = 0,
+)
+
+@Serializable
+data class JoinRequestList(val requests: List<JoinRequestDto> = emptyList())
+
+@Serializable
+data class ApproveRequest(@SerialName("party_id") val partyId: String? = null)
+
+@Serializable
+data class ApproveResponse(@SerialName("party_id") val partyId: String = "")
+
+@Serializable
+data class MessCodeRequest(val open: Boolean)
+
+@Serializable
+data class MessCodeResponse(val code: String? = null, @SerialName("share_url") val shareUrl: String? = null)
+
+@Serializable
+data class MessAccountDto(@SerialName("party_id") val partyId: String? = null, val role: String = "viewer")
+
+@Serializable
+data class ProposalDto(
+    val id: String,
+    @SerialName("party_id") val partyId: String? = null,
+    /** deposit or bazar */
+    val kind: String,
+    @SerialName("total_paisa") val totalPaisa: Long,
+    val method: String = "CASH",
+    val note: String? = null,
+    @SerialName("occurred_at") val occurredAt: Long,
+    @SerialName("device_id") val deviceId: String? = null,
+)
+
+/** What the server knows about a mess besides the synced book. */
+@Serializable
+data class MessState(
+    val role: String = "viewer",
+    @SerialName("party_id") val partyId: String? = null,
+    val code: String? = null,
+    @SerialName("share_url") val shareUrl: String? = null,
+    /** Members who use the app themselves. */
+    val members: List<MessAccountDto> = emptyList(),
+    val requests: List<JoinRequestDto> = emptyList(),
+    val proposals: List<ProposalDto> = emptyList(),
+)
+
+@Serializable
+data class RoleRequest(val role: String)
+
+@Serializable
+data class PhonePrivateRequest(@SerialName("phone_private") val phonePrivate: Boolean)
+
+@Serializable
+data class MyDayDto(val day: Long, val slots: String, val guests: String)
+
+@Serializable
+data class MyMealsRequest(@SerialName("device_id") val deviceId: String, val meals: List<MyDayDto>)
+
+@Serializable
+data class ReportRequest(val message: String)
 
 // ---- Referral programme & Hisab points ----
 

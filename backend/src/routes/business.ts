@@ -22,16 +22,17 @@ export const BIZ_COLUMNS = 'id, name, owner_name, phone, address, business_type,
 
 businessRoutes.get('/', async (c) => {
   const rows = await c.env.DB
-    .prepare(`SELECT b.${BIZ_COLUMNS.split(', ').join(', b.')}, m.role FROM businesses b
-              JOIN business_members m ON m.business_id = b.id WHERE m.user_id = ? ORDER BY b.created_at`)
+    .prepare(`SELECT b.${BIZ_COLUMNS.split(', ').join(', b.')}, m.role, m.party_id FROM businesses b
+              JOIN business_members m ON m.business_id = b.id WHERE m.user_id = ? ORDER BY (m.role = 'owner') DESC, (b.kind = 'mess'), b.created_at`)
     .bind(c.get('userId'))
-    .all<BizRow & { role: string }>();
+    .all<BizRow & { role: string; party_id: string | null }>();
   return c.json({ businesses: rows.results });
 });
 
 /**
  * Called right after login. If the account already has a business, return it (the phone then merges
  * its offline data into that business). Otherwise create one using the phone's local business id.
+ * Nothing is ever merged into a mess: other people share it.
  */
 businessRoutes.post('/link', async (c) => {
   const input = await readJson(c, businessSchema);
@@ -40,9 +41,8 @@ businessRoutes.post('/link', async (c) => {
 
   const existing = await db
     .prepare(`SELECT b.${BIZ_COLUMNS.split(', ').join(', b.')} FROM businesses b
-              JOIN business_members m ON m.business_id = b.id
-              WHERE m.user_id = ? ORDER BY (m.role = 'owner') DESC, b.created_at LIMIT 1`)
-    .bind(userId)
+              WHERE b.owner_user_id = ?1 AND ((b.kind != 'mess' AND ?2 != 'mess') OR b.id = ?3) ORDER BY b.created_at LIMIT 1`)
+    .bind(userId, input.kind ?? 'shop', input.id)
     .first<BizRow>();
   if (existing) return c.json(existing);
 
@@ -59,8 +59,8 @@ async function createBusiness(db: D1Database, userId: string, input: BusinessInp
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
       .bind(id, userId, input.name, input.owner_name, input.phone, input.address, input.business_type, input.opening_cash_paisa,
         input.kind ?? 'shop', input.config, t, input.updated_at || t),
-    db.prepare(`INSERT INTO business_members (business_id, user_id, role, created_at) VALUES (?, ?, 'owner', ?)`)
-      .bind(id, userId, t),
+    db.prepare(`INSERT INTO business_members (business_id, user_id, role, party_id, created_at) VALUES (?, ?, 'owner', ?, ?)`)
+      .bind(id, userId, input.kind === 'mess' ? input.owner_party : null, t),
   ]);
   await audit(db, 'business_created', { businessId: id, userId, ip });
   return db.prepare(`SELECT ${BIZ_COLUMNS} FROM businesses WHERE id = ?`).bind(id).first<BizRow>();

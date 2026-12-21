@@ -50,7 +50,7 @@ class AppContainer(app: Application) {
     /** Database, ledger and backup of one book. Screens keep the ones they started with, so a late save stays in its own book. */
     inner class OpenBook(val file: String) {
         val db: AppDatabase = databases[file]
-        val ledger = LedgerRepository(db, settings, onLocalChange)
+        val ledger = LedgerRepository(db, settings, file, onLocalChange)
         val backup = BackupRepository(db, settings, file, onLocalChange)
     }
 

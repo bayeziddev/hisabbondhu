@@ -37,6 +37,7 @@ data class BookConfig(
     /** Monthly budget for all spending together; 0 = none. */
     val budgetTotal: Long = 0,
     val bills: List<BillItem> = emptyList(),
+    val mess: MessRules = MessRules(),
 ) {
     fun own(list: BookList): List<BookItem> = when (list) {
         BookList.EXPENSE -> expense
@@ -123,12 +124,19 @@ data class BookConfig(
             runCatching { AppJson.decodeFromJsonElement(serializer(), parseObject(raw)) }.getOrDefault(BookConfig())
 
         fun defaults(kind: BookKind, list: BookList): List<String> = when (list) {
-            BookList.EXPENSE -> if (kind == BookKind.PERSONAL) PERSONAL_EXPENSES else EXPENSE_CATEGORIES
+            BookList.EXPENSE -> when (kind) {
+                BookKind.SHOP -> EXPENSE_CATEGORIES
+                BookKind.PERSONAL -> PERSONAL_EXPENSES
+                BookKind.MESS -> MESS_COSTS
+            }
             BookList.INCOME -> if (kind == BookKind.PERSONAL) PERSONAL_INCOMES else emptyList()
             BookList.MEMBER -> if (kind == BookKind.PERSONAL) FAMILY_MEMBERS else emptyList()
         }
     }
 }
+
+/** What a mess pays besides the daily shopping. */
+val MESS_COSTS = listOf("bazar", "rent", "electricity", "gas", "water", "internet", "cook", "garbage", "dish", BookConfig.OTHER)
 
 const val SHOP_DUE = "shop_due"
 val PERSONAL_EXPENSES = listOf(

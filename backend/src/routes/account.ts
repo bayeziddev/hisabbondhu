@@ -8,6 +8,7 @@ import { consumeOtp, createOtp, devCodeAllowed } from '../lib/otp';
 import { normalizeBdPhone } from '../lib/phone';
 import { sendOtpSms } from '../lib/sms';
 import { getUser, publicUser } from '../lib/users';
+import { forgetMember } from '../lib/mess';
 import { deleteBusinesses, type Ctx } from '../lib/delete-business';
 
 export const accountRoutes = new Hono<AppEnv>();
@@ -41,15 +42,20 @@ accountRoutes.get('/export', async (c) => {
   const owned = await db.prepare('SELECT * FROM businesses WHERE owner_user_id = ?').bind(userId).all();
   const out: Record<string, unknown>[] = [];
   for (const b of owned.results as { id: string }[]) {
-    const [parties, products, txs] = await db.batch([
+    const [parties, products, txs, meals] = await db.batch([
       db.prepare('SELECT * FROM parties WHERE business_id = ? ORDER BY server_seq').bind(b.id),
       db.prepare('SELECT * FROM products WHERE business_id = ? ORDER BY server_seq').bind(b.id),
       db.prepare('SELECT * FROM transactions WHERE business_id = ? ORDER BY occurred_at').bind(b.id),
+      db.prepare('SELECT * FROM meals WHERE business_id = ? ORDER BY day').bind(b.id),
     ]);
-    out.push({ business: b, parties: parties.results, products: products.results, transactions: txs.results });
+    out.push({ business: b, parties: parties.results, products: products.results, transactions: txs.results, meals: meals.results });
   }
+  // Messes this account is a member of: its own row, not the whole book of the others.
+  const joined = await db.prepare(`SELECT b.name AS mess, m.role, m.created_at, p.name, p.phone, p.extra FROM business_members m
+      JOIN businesses b ON b.id = m.business_id LEFT JOIN parties p ON p.business_id = m.business_id AND p.id = m.party_id
+      WHERE m.user_id = ? AND m.role != 'owner'`).bind(userId).all();
   c.header('content-disposition', 'attachment; filename="hisabbondhu-export.json"');
-  return c.json({ format: 'hisabbondhu-export', version: 1, exported_at: now(), user, referral, data: out });
+  return c.json({ format: 'hisabbondhu-export', version: 1, exported_at: now(), user, referral, data: out, member_of: joined.results });
 });
 
 /** Complete / update the profile. Name and Bangladeshi mobile number are required for every account. */
@@ -128,6 +134,8 @@ export async function deleteUserEverything(
   const t = now();
 
   await deleteBusinesses(env, ids, [
+    forgetMember(db, userId),
+    db.prepare('DELETE FROM mess_requests WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM business_members WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM otp_codes WHERE target = ? OR target = ?').bind(user.email, user.phone ?? ''),

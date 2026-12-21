@@ -518,5 +518,6 @@ private fun errorText(reason: Reason, personal: Boolean): String = stringResourc
         Reason.AMOUNT_TOO_LARGE -> R.string.error_amount_too_large
         Reason.ALREADY_REVERSED -> R.string.error_already_reversed
         Reason.NOT_FOUND -> R.string.not_found
+        Reason.MONTH_CLOSED -> R.string.mess_error_closed
     },
 )

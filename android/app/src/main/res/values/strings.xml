@@ -667,4 +667,5 @@
     <string name="widget_name">Quick entry</string>
     <string name="widget_desc">Write an expense from the home screen with one tap</string>
     <string name="widget_add">Add widget to home screen</string>
+    <string name="mess_error_closed">This month is closed. Only the manager can open it again.</string>
 </resources>

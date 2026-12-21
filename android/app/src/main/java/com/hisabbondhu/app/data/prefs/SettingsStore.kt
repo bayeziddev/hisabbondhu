@@ -15,6 +15,7 @@ import com.hisabbondhu.app.core.newId
 import com.hisabbondhu.app.data.remote.AppJson
 import com.hisabbondhu.app.data.remote.TokenStore
 import com.hisabbondhu.app.domain.BookKind
+import com.hisabbondhu.app.domain.BookRole
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -65,7 +66,7 @@ data class LockSettings(val pin: String? = null, val biometric: Boolean = false,
 }
 
 @Serializable
-data class SyncCursors(val parties: Long = 0, val products: Long = 0, val transactions: Long = 0)
+data class SyncCursors(val parties: Long = 0, val products: Long = 0, val transactions: Long = 0, val meals: Long = 0)
 
 /** One book on this phone. Its entries are in a database file of their own, so two books can never mix. */
 @Serializable
@@ -79,7 +80,13 @@ data class BookSlot(
     /** The profile was changed here and not sent yet. */
     val dirty: Boolean = false,
     val cursors: SyncCursors = SyncCursors(),
+    /** [com.hisabbondhu.app.domain.BookRole.key]. Own books: owner; a mess somebody else manages: viewer or cashier. */
+    val role: String = BookRole.OWNER.key,
+    /** Mess: the member (party) this account is. */
+    val me: String? = null,
 ) {
+    val own: Boolean get() = role == BookRole.OWNER.key
+
     companion object {
         /** The first book, and the only one before version 1.2. */
         const val MAIN_FILE = "hisabbondhu.db"
@@ -107,6 +114,8 @@ class SettingsStore(private val context: Context) : TokenStore {
         val bizLinked = booleanPreferencesKey("biz_linked")
         val bizFile = stringPreferencesKey("biz_file")
         val bizAddedAt = longPreferencesKey("biz_added_at")
+        val bizRole = stringPreferencesKey("biz_role")
+        val bizMe = stringPreferencesKey("biz_me")
 
         /** The books that are not open, as JSON. The open one is in the biz_ and cursor_ keys. */
         val otherBooks = stringPreferencesKey("other_books")
@@ -125,6 +134,7 @@ class SettingsStore(private val context: Context) : TokenStore {
         val cursorParties = longPreferencesKey("cursor_parties")
         val cursorProducts = longPreferencesKey("cursor_products")
         val cursorTx = longPreferencesKey("cursor_tx")
+        val cursorMeals = longPreferencesKey("cursor_meals")
 
         val lockPin = stringPreferencesKey("lock_pin")
         val lockBiometric = booleanPreferencesKey("lock_biometric")
@@ -141,6 +151,7 @@ class SettingsStore(private val context: Context) : TokenStore {
         val messageSignature = stringPreferencesKey("message_signature")
         val referralFromInstall = stringPreferencesKey("referral_from_install")
         val referralRetry = stringPreferencesKey("referral_retry")
+        val messFromInstall = stringPreferencesKey("mess_from_install")
         val installReferrerChecked = booleanPreferencesKey("install_referrer_checked")
     }
 
@@ -186,7 +197,9 @@ class SettingsStore(private val context: Context) : TokenStore {
             addedAt = p[K.bizAddedAt] ?: 0,
             linked = p[K.bizLinked] ?: false,
             dirty = p[K.bizDirty] ?: false,
-            cursors = SyncCursors(p[K.cursorParties] ?: 0, p[K.cursorProducts] ?: 0, p[K.cursorTx] ?: 0),
+            cursors = SyncCursors(p[K.cursorParties] ?: 0, p[K.cursorProducts] ?: 0, p[K.cursorTx] ?: 0, p[K.cursorMeals] ?: 0),
+            role = p[K.bizRole] ?: BookRole.OWNER.key,
+            me = p[K.bizMe],
         )
     }
 
@@ -203,6 +216,9 @@ class SettingsStore(private val context: Context) : TokenStore {
         this[K.cursorParties] = slot.cursors.parties
         this[K.cursorProducts] = slot.cursors.products
         this[K.cursorTx] = slot.cursors.transactions
+        this[K.cursorMeals] = slot.cursors.meals
+        this[K.bizRole] = slot.role
+        if (slot.me == null) remove(K.bizMe) else this[K.bizMe] = slot.me
     }
 
     private fun MutablePreferences.writeOthers(slots: List<BookSlot>) {
@@ -454,6 +470,13 @@ class SettingsStore(private val context: Context) : TokenStore {
     suspend fun referralFromInstall(): String? = data.first()[K.referralFromInstall]
 
     suspend fun setReferralFromInstall(code: String) = context.dataStore.edit { it[K.referralFromInstall] = code }
+
+    /** Mess code from an invitation link; forgotten once it is used or put away. */
+    val messFromInstall: Flow<String?> = data.map { it[K.messFromInstall] }.distinctUntilChanged()
+
+    suspend fun setMessFromInstall(code: String?) = context.dataStore.edit {
+        if (code == null) it.remove(K.messFromInstall) else it[K.messFromInstall] = code
+    }
 
     /** A code the user entered while offline; applied once the phone is online. */
     suspend fun referralRetry(): String? = data.first()[K.referralRetry]

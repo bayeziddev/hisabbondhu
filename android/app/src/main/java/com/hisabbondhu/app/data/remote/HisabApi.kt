@@ -1,13 +1,24 @@
 package com.hisabbondhu.app.data.remote
 
+import com.hisabbondhu.app.data.remote.dto.ApproveRequest
+import com.hisabbondhu.app.data.remote.dto.ApproveResponse
 import com.hisabbondhu.app.data.remote.dto.AuthResponse
 import com.hisabbondhu.app.data.remote.dto.BusinessDto
 import com.hisabbondhu.app.data.remote.dto.BusinessListResponse
+import com.hisabbondhu.app.data.remote.dto.CodeRequest
 import com.hisabbondhu.app.data.remote.dto.ContactRequest
+import com.hisabbondhu.app.data.remote.dto.JoinRequestList
+import com.hisabbondhu.app.data.remote.dto.JoinResponse
+import com.hisabbondhu.app.data.remote.dto.MessCodeRequest
+import com.hisabbondhu.app.data.remote.dto.MessCodeResponse
+import com.hisabbondhu.app.data.remote.dto.MessState
+import com.hisabbondhu.app.data.remote.dto.MyMealsRequest
 import com.hisabbondhu.app.data.remote.dto.OkResponse
 import com.hisabbondhu.app.data.remote.dto.OtpRequest
 import com.hisabbondhu.app.data.remote.dto.OtpRequestResponse
+import com.hisabbondhu.app.data.remote.dto.PhonePrivateRequest
 import com.hisabbondhu.app.data.remote.dto.ProfileRequest
+import com.hisabbondhu.app.data.remote.dto.ProposalDto
 import com.hisabbondhu.app.data.remote.dto.PullRequest
 import com.hisabbondhu.app.data.remote.dto.PullResponse
 import com.hisabbondhu.app.data.remote.dto.PushRequest
@@ -16,6 +27,8 @@ import com.hisabbondhu.app.data.remote.dto.RedeemRequest
 import com.hisabbondhu.app.data.remote.dto.ReferralApplyRequest
 import com.hisabbondhu.app.data.remote.dto.ReferralSummary
 import com.hisabbondhu.app.data.remote.dto.RefreshRequest
+import com.hisabbondhu.app.data.remote.dto.ReportRequest
+import com.hisabbondhu.app.data.remote.dto.RoleRequest
 import com.hisabbondhu.app.data.remote.dto.UsageRequest
 import com.hisabbondhu.app.data.remote.dto.UserResponse
 import com.hisabbondhu.app.data.remote.dto.VerifyOtpRequest
@@ -64,6 +77,48 @@ interface HisabApi {
 
     @POST("v1/businesses/{id}/sync/pull")
     suspend fun pull(@Path("id") businessId: String, @Body body: PullRequest): PullResponse
+
+    @POST("v1/mess/join")
+    suspend fun joinMess(@Body body: CodeRequest): JoinResponse
+
+    @GET("v1/mess/requests")
+    suspend fun myJoinRequests(): JoinRequestList
+
+    @DELETE("v1/mess/requests/{id}")
+    suspend fun removeJoinRequest(@Path("id") id: String): OkResponse
+
+    @POST("v1/mess/requests/{id}/approve")
+    suspend fun approveJoin(@Path("id") id: String, @Body body: ApproveRequest): ApproveResponse
+
+    @GET("v1/mess/{id}")
+    suspend fun mess(@Path("id") id: String): MessState
+
+    @PUT("v1/mess/{id}/code")
+    suspend fun messCode(@Path("id") id: String, @Body body: MessCodeRequest): MessCodeResponse
+
+    @PUT("v1/mess/{id}/me")
+    suspend fun messPhonePrivate(@Path("id") id: String, @Body body: PhonePrivateRequest): OkResponse
+
+    @PUT("v1/mess/{id}/members/{party}")
+    suspend fun setMessRole(@Path("id") id: String, @Path("party") party: String, @Body body: RoleRequest): OkResponse
+
+    @DELETE("v1/mess/{id}/members/{party}")
+    suspend fun removeMessMember(@Path("id") id: String, @Path("party") party: String): OkResponse
+
+    @POST("v1/mess/{id}/meals")
+    suspend fun setMyMeals(@Path("id") id: String, @Body body: MyMealsRequest): OkResponse
+
+    @POST("v1/mess/{id}/proposals")
+    suspend fun propose(@Path("id") id: String, @Body body: ProposalDto): OkResponse
+
+    @POST("v1/mess/{id}/proposals/{pid}/approve")
+    suspend fun approveProposal(@Path("id") id: String, @Path("pid") proposal: String): OkResponse
+
+    @DELETE("v1/mess/{id}/proposals/{pid}")
+    suspend fun removeProposal(@Path("id") id: String, @Path("pid") proposal: String): OkResponse
+
+    @POST("v1/mess/{id}/report")
+    suspend fun reportMess(@Path("id") id: String, @Body body: ReportRequest): OkResponse
 
     @DELETE("v1/account")
     suspend fun deleteAccount(): OkResponse

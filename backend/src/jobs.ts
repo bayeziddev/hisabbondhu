@@ -20,15 +20,16 @@ export async function snapshotBusiness(env: Env, businessId: string): Promise<vo
   const db = env.DB;
   const biz = await db.prepare('SELECT * FROM businesses WHERE id = ?').bind(businessId).first();
   if (!biz) return;
-  const [parties, products, txs] = await db.batch([
+  const [parties, products, txs, meals] = await db.batch([
     db.prepare('SELECT * FROM parties WHERE business_id = ?').bind(businessId),
     db.prepare('SELECT * FROM products WHERE business_id = ?').bind(businessId),
     db.prepare('SELECT * FROM transactions WHERE business_id = ?').bind(businessId),
+    db.prepare('SELECT * FROM meals WHERE business_id = ?').bind(businessId),
   ]);
   const day = new Date().toISOString().slice(0, 10);
   await env.FILES!.put(
     `b/${businessId}/snapshots/${day}.json`,
-    JSON.stringify({ business: biz, parties: parties.results, products: products.results, transactions: txs.results }),
+    JSON.stringify({ business: biz, parties: parties.results, products: products.results, transactions: txs.results, meals: meals.results }),
     { httpMetadata: { contentType: 'application/json' } },
   );
   const list = await env.FILES!.list({ prefix: `b/${businessId}/snapshots/` });

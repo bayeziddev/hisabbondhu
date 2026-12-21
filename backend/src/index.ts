@@ -8,6 +8,7 @@ import { accountRoutes } from './routes/account';
 import { adminRoutes } from './routes/admin';
 import { authRoutes } from './routes/auth';
 import { businessRoutes } from './routes/business';
+import { messRoutes } from './routes/mess';
 import { publicRoutes } from './routes/public';
 import { referralRoutes } from './routes/referral';
 import { syncRoutes } from './routes/sync';
@@ -57,6 +58,7 @@ app.get('/v1/health', async (c) => {
 app.route('/v1/auth', authRoutes);
 app.route('/v1/businesses', businessRoutes);
 app.route('/v1/businesses', syncRoutes);
+app.route('/v1/mess', messRoutes);
 app.route('/v1/account', accountRoutes);
 app.route('/v1/public', publicRoutes);
 app.route('/v1/referral', referralRoutes);

@@ -6,10 +6,12 @@ const email = `owner${rnd()}@example.com`;
 const ADMIN = process.env.ADMIN_TOKEN || 'local-admin-token-0123456789abcdef';
 let failures = 0;
 
+// The phones of a mess come from their own addresses; without it the limit per address stops this test.
+let ip = null;
 async function call(method, path, body, token) {
   const res = await fetch(API + path, {
     method,
-    headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}), ...(ip ? { 'cf-connecting-ip': ip } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
   let json = null;
@@ -217,6 +219,104 @@ const badOption = await call('POST', '/v1/referral/redeem', { option: 'pro_forev
 check('redeem: unknown option', badOption.status === 422 && badOption.json.error === 'invalid_option', badOption);
 const delFriend = await call('DELETE', '/v1/account', null, friend);
 check('referral: deleting the invited account works', delFriend.status === 200, delFriend);
+
+{
+// Shared mess: code → request → the manager approves → everybody reads the same book, only the manager writes it.
+const boss = await signup('manager', 'dev-mess-boss');
+const rahim = await signup('rahim', 'dev-mess-rahim');
+const stranger = await signup('stranger', 'dev-mess-other');
+await call('PUT', '/v1/account/profile', { name: 'রহিম', phone: '01812345678' }, rahim);
+ip = '192.0.2.8';
+const mess = uuid(), bossParty = uuid(), listed = uuid();
+const party = (id, name, extra = {}) => ({ id, type: 'CUSTOMER', name, phone: '01911111111', extra: JSON.stringify({ joined: 20000, ...extra }), created_at: t0, updated_at: t0, device_id: 'dev-mess-boss' });
+const messBook = { id: mess, name: 'সবুজ মেস', kind: 'mess', owner_party: bossParty, updated_at: t0 };
+const madeMess = await call('POST', '/v1/businesses/link', messBook, boss);
+check('mess: created', madeMess.status === 201 && madeMess.json.kind === 'mess', madeMess);
+const shopAfter = await call('POST', '/v1/businesses/link', { id: uuid(), name: 'নিজের খরচ', kind: 'personal', updated_at: t0 }, boss);
+check('mess: another book is never merged into it', shopAfter.status === 201 && shopAfter.json.id !== mess, shopAfter);
+const push = (body, tk) => call('POST', `/v1/businesses/${mess}/sync/push`, { device_id: 'dev-mess-boss', ...body }, tk);
+const pullMess = (tk, cursors = {}) => call('POST', `/v1/businesses/${mess}/sync/pull`, { cursors }, tk);
+const today = Math.floor((Date.now() + 6 * 3600e3) / 86400e3);
+const bazar = { id: uuid(), type: 'EXPENSE', total_paisa: 50000, paid_paisa: 50000, category: 'bazar', split: 'meal', occurred_at: t0, created_at: t0, device_id: 'dev-mess-boss' };
+const pushed1 = await push({ parties: [party(bossParty, 'ম্যানেজার', { phonePrivate: true }), party(listed, 'করিম')], transactions: [bazar],
+  meals: [{ party_id: listed, day: today, slots: '1000,0,500', guests: '0,2,0', updated_at: t0, device_id: 'dev-mess-boss' },
+    { party_id: listed, day: today, slots: '7', guests: '0', updated_at: t0, device_id: 'dev-mess-boss' }] }, boss);
+check('mess: manager writes members, bazar, meals', pushed1.json.accepted?.parties === 2 && pushed1.json.accepted.meals === 1 && pushed1.json.rejected[0]?.id === `${listed}:${today}`, pushed1);
+check('mess: strangers see nothing', (await call('GET', `/v1/mess/${mess}`, null, rahim)).status === 404);
+const code1 = await call('PUT', `/v1/mess/${mess}/code`, { open: true }, boss);
+const code = await call('PUT', `/v1/mess/${mess}/code`, { open: true }, boss);
+check('mess: code and link', /^[A-Z2-9]{6}$/.test(code.json?.code) && code.json.share_url.endsWith(`referrer=mess%3D${code.json.code}`), code);
+check('mess: old code stops working', (await call('POST', '/v1/mess/join', { code: code1.json.code }, rahim)).json.error === 'code_not_found');
+const join = await call('POST', '/v1/mess/join', { code: code.json.code.toLowerCase() }, rahim);
+check('mess: asking shows only the name', join.status === 200 && join.json.name === 'সবুজ মেস' && Object.keys(join.json).length === 1, join);
+check('mess: no access before approval', (await pullMess(rahim)).status === 404);
+const waiting = await call('GET', '/v1/mess/requests', null, rahim);
+check('mess: my request is listed', waiting.json.requests?.length === 1 && waiting.json.requests[0].name === 'সবুজ মেস', waiting);
+await call('POST', '/v1/mess/join', { code: code.json.code }, stranger);
+const seenBoss = await call('GET', `/v1/mess/${mess}`, null, boss);
+const reqOf = (name) => seenBoss.json.requests.find((r) => r.name === name)?.id;
+check('mess: manager sees who asks', seenBoss.json.requests.length === 2 && !!reqOf('রহিম') && seenBoss.json.party_id === bossParty, seenBoss);
+check('mess: nobody approves themselves', (await call('POST', `/v1/mess/requests/${reqOf('রহিম')}/approve`, {}, rahim)).status === 404);
+const ok1 = await call('POST', `/v1/mess/requests/${reqOf('রহিম')}/approve`, { party_id: listed }, boss);
+check('mess: matched to the listed member', ok1.status === 200 && ok1.json.party_id === listed, ok1);
+const taken = await call('POST', `/v1/mess/requests/${reqOf(null)}/approve`, { party_id: listed }, boss);
+check('mess: one account per member', taken.status === 409 && taken.json.error === 'member_taken', taken);
+const ok2 = await call('POST', `/v1/mess/requests/${reqOf(null)}/approve`, {}, boss);
+const other = ok2.json?.party_id;
+check('mess: approved as a new member', ok2.status === 200 && !!other, ok2);
+const book = await pullMess(rahim);
+check('mess: a member reads the whole mess', book.json.parties?.length === 3 && book.json.transactions.length === 1 && book.json.transactions[0].author === bossParty
+  && book.json.transactions[0].split === 'meal' && book.json.meals[0]?.slots === '1000,0,500' && book.json.role === 'viewer' && book.json.party_id === listed, book.json);
+check('mess: a private number is only for the manager', book.json.parties.find((p) => p.id === bossParty).phone === null && book.json.parties.find((p) => p.id === listed).phone === '01911111111', book.json.parties);
+check('mess: a member cannot write the book', (await push({ transactions: [{ ...bazar, id: uuid() }] }, rahim)).status === 403);
+await call('PUT', `/v1/mess/${mess}/me`, { phone_private: true }, rahim);
+const hid = await pullMess(stranger), hidBoss = await pullMess(boss), hidMe = await pullMess(rahim);
+const phoneIn = (r) => r.json.parties.find((p) => p.id === listed).phone;
+check('mess: number hidden from members, not from the manager or oneself', phoneIn(hid) === null && phoneIn(hidBoss) && phoneIn(hidMe), [phoneIn(hid), phoneIn(hidBoss), phoneIn(hidMe)]);
+check('mess: phones fetch the changed member again', (await pullMess(boss, book.json.cursors)).json.parties.length === 1);
+const eat = (day) => call('POST', `/v1/mess/${mess}/meals`, { device_id: 'dev-mess-rahim', meals: [{ day, slots: '0,0,0', guests: '0,0,0' }] }, rahim);
+const off = await eat(today + 3);
+const late = await eat(today);
+check('mess: own meals off, but not after the cutoff', off.status === 200 && late.status === 422 && late.json.error === 'too_late', { off, late });
+check('mess: own meal reaches everyone', (await pullMess(boss)).json.meals.some((m) => m.party_id === listed && m.day === today + 3 && m.slots === '0,0,0' && m.author === listed));
+const prop = { id: uuid(), kind: 'bazar', total_paisa: 30000, occurred_at: t0, device_id: 'dev-mess-rahim', note: 'মাছ' };
+const dep = { id: uuid(), kind: 'deposit', total_paisa: 100000, method: 'BKASH', occurred_at: t0, device_id: 'dev-mess-rahim' };
+await call('POST', `/v1/mess/${mess}/proposals`, prop, rahim);
+await call('POST', `/v1/mess/${mess}/proposals`, dep, rahim);
+check('mess: other members do not see a proposal', (await call('GET', `/v1/mess/${mess}`, null, stranger)).json.proposals.length === 0);
+check('mess: members cannot approve', (await call('POST', `/v1/mess/${mess}/proposals/${dep.id}/approve`, {}, rahim)).status === 403);
+for (const p of [prop, dep, dep]) await call('POST', `/v1/mess/${mess}/proposals/${p.id}/approve`, {}, boss);
+const led = (await pullMess(boss)).json.transactions;
+const gotDep = led.filter((x) => x.id === dep.id), gotBazar = led.find((x) => x.id === prop.id);
+check('mess: approved entries are in the ledger once', gotDep.length === 1 && gotDep[0].type === 'PAYMENT_IN' && gotDep[0].party_id === listed && gotDep[0].method === 'BKASH'
+  && gotBazar?.member === listed && gotBazar.split === 'meal' && gotBazar.author === listed && (await call('GET', `/v1/mess/${mess}`, null, boss)).json.proposals.length === 0, led);
+await call('PUT', `/v1/mess/${mess}/members/${other}`, { role: 'cashier' }, boss);
+const mine = { ...bazar, id: uuid() };
+const undo = (x) => ({ ...x, id: uuid(), total_paisa: -x.total_paisa, paid_paisa: -x.paid_paisa, reversal_of: x.id });
+await push({ transactions: [mine] }, stranger);
+const asst = await push({ parties: [party(uuid(), 'x')], transactions: [undo(bazar), undo(mine)] }, stranger);
+check('mess: the assistant writes money, not members or others\' entries', asst.json.accepted?.transactions === 1 && asst.json.accepted.parties === 0 && asst.json.rejected.length === 2, asst);
+check('mess: the manager cannot just leave', (await call('DELETE', `/v1/mess/${mess}/members/${bossParty}`, null, boss)).json.error === 'manager_must_transfer');
+check('mess: a member cannot remove others', (await call('DELETE', `/v1/mess/${mess}/members/${other}`, null, rahim)).status === 403);
+await call('PUT', `/v1/mess/${mess}/members/${listed}`, { role: 'owner' }, boss);
+check('mess: handed over', (await pullMess(rahim)).json.role === 'owner' && (await pullMess(boss)).json.role === 'viewer' && (await push({}, boss)).status === 403);
+const reported = await call('POST', `/v1/mess/${mess}/report`, { message: 'খারাপ কথা লিখেছে' }, boss);
+check('mess: report goes to the support inbox', reported.status === 200 && (await call('GET', '/v1/admin/support', null, ADMIN)).json.messages[0].source === 'mess_report', reported);
+await call('DELETE', `/v1/mess/${mess}/members/${other}`, null, rahim);
+check('mess: removed members lose access at once', (await pullMess(stranger)).status === 404);
+await call('DELETE', '/v1/account', null, stranger);
+await call('DELETE', '/v1/account', null, boss);
+const left = (await pullMess(rahim)).json.parties;
+check('mess: deleted accounts become former members', [other, bossParty].every((id) => left.find((p) => p.id === id).name === 'প্রাক্তন সদস্য' && left.find((p) => p.id === id).phone === null && JSON.parse(left.find((p) => p.id === id).extra).left === today), left);
+const exp2 = await call('GET', '/v1/account/export', null, rahim);
+check('mess: in the export of its manager', exp2.json.data?.some((d) => d.business.id === mess && d.meals.length === 2), exp2.json?.data?.length);
+await call('DELETE', '/v1/account', null, rahim);
+const guess = await signup('guesser', 'dev-mess-guess');
+let lastTry;
+for (let i = 0; i < 11; i++) lastTry = await call('POST', '/v1/mess/join', { code: 'ZZZZZZ' }, guess);
+check('mess: guessing codes is stopped', lastTry.status === 429 && lastTry.json.error === 'too_many_tries', lastTry);
+ip = null;
+}
 
 // Refresh rotation. The phone may lose the response on a bad network and retry with the token it still has:
 // that must work until the new tokens are used, and must count as theft afterwards.

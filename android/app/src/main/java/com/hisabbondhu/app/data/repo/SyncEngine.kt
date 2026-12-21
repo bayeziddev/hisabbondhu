@@ -15,6 +15,8 @@ import com.hisabbondhu.app.data.remote.dto.Cursors
 import com.hisabbondhu.app.data.remote.dto.PullRequest
 import com.hisabbondhu.app.data.remote.dto.PullResponse
 import com.hisabbondhu.app.data.remote.dto.PushRequest
+import com.hisabbondhu.app.domain.BookKind
+import com.hisabbondhu.app.domain.BookRole
 import com.hisabbondhu.app.domain.SyncState
 import java.io.IOException
 import kotlinx.coroutines.sync.Mutex
@@ -68,7 +70,8 @@ class SyncEngine(
                     try {
                         BookSync(next.file).run()
                     } catch (e: HttpException) {
-                        if (e.apiErrorCode() == "business_not_found") listed = false
+                        // Deleted, or this account has another place in the mess now.
+                        if (e.apiErrorCode() == "business_not_found" || e.apiErrorCode() == "forbidden") listed = false
                         if (settings.allBooks().size == 1) throw e
                         refused = refused ?: e
                     }
@@ -79,6 +82,7 @@ class SyncEngine(
             }
             // Deleted on another phone, and gone here too by now: not an error.
             if (refused?.apiErrorCode() == "business_not_found" && settings.allBooks().all { it.linked }) refused = null
+            if (refused?.apiErrorCode() == "forbidden" && settings.allBooks().any { !it.own }) refused = null
             refused?.let { throw it }
             settings.setSyncResult(Dates.now(), null)
             SyncOutcome.Success
@@ -101,8 +105,25 @@ class SyncEngine(
         addMissing(remote)
         val ids = remote.map { it.id }.toSet()
         if (ids.isEmpty()) return // the account always has one; never empty the phone on such an answer
+        remote.forEach { dto ->
+            val slot = settings.allBooks().firstOrNull { it.profile.id == dto.id && it.linked }
+            if (slot != null) setRole(slot.file, dto.role, dto.partyId)
+        }
         settings.allBooks().filter { it.linked && it.profile.id !in ids }.forEach {
             if (settings.removeBook(it.file)) databases.clear(it.file)
+        }
+    }
+
+    /** The manager gave this account another place in the mess. */
+    private suspend fun setRole(file: String, role: String?, me: String?) {
+        val old = settings.book(file) ?: return
+        if (role == null || (role == old.role && me == old.me)) return
+        if (BookRole.of(role) != BookRole.OWNER && old.own) {
+            // No longer the manager: what was not sent yet would be refused for ever. Start again from the shared book.
+            databases.clear(file)
+            settings.updateBook(file) { it.copy(role = role, me = me, dirty = false, cursors = SyncCursors()) }
+        } else {
+            settings.updateBook(file) { it.copy(role = role, me = me) }
         }
     }
 
@@ -110,7 +131,7 @@ class SyncEngine(
     suspend fun addMissing(remote: List<BusinessDto>) {
         val here = settings.allBooks().map { it.profile.id }.toSet()
         remote.filter { it.id !in here }.forEach {
-            settings.addBook(BookSlot(it.toProfile(), BookSlot.fileFor(it.id), Dates.now(), linked = true), open = false)
+            settings.addBook(it.toSlot(BookSlot.fileFor(it.id)), open = false)
         }
     }
 
@@ -122,9 +143,10 @@ class SyncEngine(
 
         suspend fun run() {
             ensureLinked()
-            pushProfileIfDirty()
+            val role = BookRole.of(slot()?.role)
+            if (role == BookRole.OWNER) pushProfileIfDirty()
             val businessId = slot()?.profile?.id ?: return
-            push(businessId)
+            if (role != BookRole.MEMBER) push(businessId)
             pull(businessId)
         }
 
@@ -133,8 +155,10 @@ class SyncEngine(
             val local = slot() ?: return
             if (local.linked) return
             // The first book goes through `link`, which gives back the account's own book if it already has one.
-            val server = if (settings.allBooks().none { it.linked }) api.linkBusiness(local.profile.toDto())
-            else api.createBusiness(local.profile.toDto())
+            // A mess is never merged into another book.
+            val dto = local.profile.toDto().copy(ownerParty = local.me)
+            val first = settings.allBooks().none { it.linked && it.own } && local.profile.kind != BookKind.MESS.key
+            val server = if (first) api.linkBusiness(dto) else api.createBusiness(dto)
             if (server.id != local.profile.id) dao.markAllPending()
             settings.updateBook(file) {
                 if (server.id == it.profile.id) it.copy(linked = true)
@@ -162,7 +186,8 @@ class SyncEngine(
                 val parties = dao.pendingParties(PUSH_BATCH)
                 val products = dao.pendingProducts(PUSH_BATCH)
                 val txs = dao.pendingTx(PUSH_BATCH)
-                if (parties.isEmpty() && products.isEmpty() && txs.isEmpty()) return
+                val meals = dao.pendingMeals(PUSH_BATCH)
+                if (parties.isEmpty() && products.isEmpty() && txs.isEmpty() && meals.isEmpty()) return
 
                 val res = api.push(
                     businessId = businessId,
@@ -172,6 +197,7 @@ class SyncEngine(
                         parties = parties.map { it.toDto() },
                         products = products.map { it.toDto() },
                         transactions = txs.map { it.toDto() },
+                        meals = meals.map { it.toDto() },
                     ),
                 )
                 val rejected = res.rejected.groupBy({ it.entity }, { it.id }).mapValues { it.value.toSet() }
@@ -184,12 +210,16 @@ class SyncEngine(
                         val state = if (it.id in rejected["products"].orEmpty()) SyncState.REJECTED else SyncState.SYNCED
                         dao.setProductState(it.id, it.updatedAt, state)
                     }
+                    meals.forEach {
+                        val state = if ("${it.partyId}:${it.day}" in rejected["meals"].orEmpty()) SyncState.REJECTED else SyncState.SYNCED
+                        dao.setMealState(it.partyId, it.day, it.updatedAt, state)
+                    }
                     val rejectedTx = rejected["transactions"].orEmpty()
                     val (bad, good) = txs.map { it.id }.partition { it in rejectedTx }
                     if (good.isNotEmpty()) dao.setTxState(good, SyncState.SYNCED)
                     if (bad.isNotEmpty()) dao.setTxState(bad, SyncState.REJECTED)
                 }
-                if (parties.size < PUSH_BATCH && products.size < PUSH_BATCH && txs.size < PUSH_BATCH) return
+                if (listOf(parties, products, txs, meals).all { it.size < PUSH_BATCH }) return
             }
         }
 
@@ -198,12 +228,15 @@ class SyncEngine(
             repeat(MAX_PULL_ROUNDS) {
                 val res = api.pull(
                     businessId,
-                    PullRequest(Cursors(cursors.parties, cursors.products, cursors.transactions), PULL_LIMIT),
+                    PullRequest(Cursors(cursors.parties, cursors.products, cursors.transactions, cursors.meals), PULL_LIMIT),
                 )
                 apply(res)
-                cursors = SyncCursors(res.cursors.parties, res.cursors.products, res.cursors.transactions)
+                cursors = SyncCursors(res.cursors.parties, res.cursors.products, res.cursors.transactions, res.cursors.meals)
                 settings.updateBook(file) { it.copy(cursors = cursors) }
-                if (!res.hasMore) return
+                if (!res.hasMore) {
+                    setRole(file, res.role, res.partyId)
+                    return
+                }
             }
         }
 
@@ -235,6 +268,15 @@ class SyncEngine(
                 }
                 if (res.transactions.isNotEmpty()) {
                     dao.insertTxIgnore(res.transactions.mapNotNull { it.toEntityOrNull() })
+                }
+                if (res.meals.isNotEmpty()) {
+                    val local = dao.allMeals().associateBy { it.partyId to it.day }
+                    dao.upsertMeals(
+                        res.meals.filter { dto ->
+                            val l = local[dto.partyId to dto.day]
+                            l == null || dto.updatedAt > l.updatedAt || (dto.updatedAt == l.updatedAt && l.syncState != SyncState.PENDING)
+                        }.map { it.toEntity() },
+                    )
                 }
             }
         }

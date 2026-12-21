@@ -14,6 +14,7 @@ import com.hisabbondhu.app.data.remote.dto.OtpRequestResponse
 import com.hisabbondhu.app.data.remote.dto.ProfileRequest
 import com.hisabbondhu.app.data.remote.dto.RefreshRequest
 import com.hisabbondhu.app.data.remote.dto.VerifyOtpRequest
+import com.hisabbondhu.app.domain.BookKind
 import com.hisabbondhu.app.sync.SyncScheduler
 
 /**
@@ -53,13 +54,12 @@ class AuthRepository(
         val remote = runCatching { network.api.businesses().businesses }.getOrNull().orEmpty()
         syncEngine.withoutSync {
             val books = settings.allBooks()
-            val first = remote.firstOrNull()
+            val old = books.firstOrNull()
+            // Unlinked offline entries made before this login are merged into the account's first book, never into a mess.
+            val first = if (old == null) remote.firstOrNull() else remote.firstOrNull { it.kind != BookKind.MESS.key && old.profile.kind != BookKind.MESS.key }
             if (first != null && books.none { it.linked }) {
-                // Unlinked offline entries made before this login are merged into the account's first book.
-                val old = books.firstOrNull()
                 if (old == null) {
-                    settings.saveBusiness(first.toProfile(), dirty = false)
-                    settings.setBusinessLinked(true)
+                    settings.addBook(first.toSlot(BookSlot.MAIN_FILE), open = true)
                 } else {
                     if (old.profile.id != first.id) databases[old.file].dao().markAllPending()
                     settings.updateBook(old.file) { it.copy(profile = first.toProfile(), linked = true, dirty = false) }

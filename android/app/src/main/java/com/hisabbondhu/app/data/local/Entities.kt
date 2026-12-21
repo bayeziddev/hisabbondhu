@@ -28,6 +28,8 @@ data class PartyEntity(
     val deleted: Boolean = false,
     val deviceId: String,
     val syncState: SyncState = SyncState.PENDING,
+    /** Mess: [com.hisabbondhu.app.domain.MemberInfo] as JSON. */
+    val extra: String? = null,
 )
 
 @Entity(
@@ -82,10 +84,30 @@ data class TxEntity(
     /** Shared by the products sold (or bought) together; null = a single entry. */
     val memoId: String? = null,
     /** Personal books: who it was for — a key from FAMILY_MEMBERS or a name the user added. */
+    /** In a mess: the member who paid this expense from their own pocket. */
     val member: String? = null,
+    /** Mess: who shares an expense, see [com.hisabbondhu.app.domain.Split]. */
+    val split: String? = null,
+    /** Mess: the member who wrote it. */
+    val author: String? = null,
 ) {
     val duePaisa: Long get() = totalPaisa - paidPaisa
 }
+
+/** Mess: a member's day that differs from "all meals, no guests". */
+@Entity(tableName = "meals", primaryKeys = ["partyId", "day"], indices = [Index("day"), Index("syncState")])
+data class MealEntity(
+    val partyId: String,
+    /** Days since 1970. */
+    val day: Long,
+    /** Thousandths of each meal: "1000,0,500". */
+    val slots: String,
+    val guests: String,
+    val author: String?,
+    val updatedAt: Long,
+    val deviceId: String,
+    val syncState: SyncState = SyncState.PENDING,
+)
 
 data class PartyWithBalance(
     @Embedded val party: PartyEntity,
@@ -106,6 +128,9 @@ data class TxRow(
     val productName: String?,
     val productUnit: String?,
     val isReversed: Boolean,
+    /** Mess only: names for [TxEntity.member] and [TxEntity.author]. */
+    val payerName: String? = null,
+    val authorName: String? = null,
 )
 
 data class PeriodSummary(
@@ -145,6 +170,6 @@ data class ExpenseCategoryTotal(val category: String?, val amount: Long)
 data class SpendTotal(val category: String?, val member: String?, val amount: Long)
 
 /** [rejected] rows were refused by the server: they exist only on this phone until a later sync succeeds. */
-data class PendingCounts(val parties: Int, val products: Int, val transactions: Int, val rejected: Int = 0) {
-    val total: Int get() = parties + products + transactions + rejected
+data class PendingCounts(val parties: Int, val products: Int, val transactions: Int, val rejected: Int = 0, val meals: Int = 0) {
+    val total: Int get() = parties + products + transactions + meals + rejected
 }

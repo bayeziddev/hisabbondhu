@@ -170,6 +170,23 @@ dependencies {
     androidTestImplementation(libs.androidx.test.uiautomator)
 }
 
+// ---- Robolectric's Android jar comes through Gradle (retried and cached), not from a download inside the tests ----
+// Two versions of one library, so each needs its own configuration.
+val robolectricAndroid = listOf(libs.versions.robolectricTests, libs.versions.robolectricLatest).map { version ->
+    configurations.detachedConfiguration(
+        dependencies.create("org.robolectric:android-all-instrumented:${version.get()}") { isTransitive = false },
+    )
+}
+val robolectricJars = tasks.register<Sync>("robolectricJars") {
+    from(robolectricAndroid)
+    into(layout.buildDirectory.dir("robolectric"))
+}
+tasks.withType<Test>().configureEach {
+    dependsOn(robolectricJars)
+    systemProperty("robolectric.offline", "true")
+    systemProperty("robolectric.dependency.dir", layout.buildDirectory.dir("robolectric").get().asFile.path)
+}
+
 // ---- Bundle the website's legal pages into the APK so they are readable offline ----
 abstract class CopyLegalPagesTask : DefaultTask() {
     @get:InputDirectory

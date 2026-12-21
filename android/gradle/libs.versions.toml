@@ -27,6 +27,9 @@ uiautomator = "2.3.0"
 installreferrer = "2.2"
 playReview = "2.0.2"
 robolectric = "4.14.1"
+# Go with the version above (see its DefaultSdkProvider): Android 14 for sdk = [34], and the newest it knows for resources.
+robolectricTests = "14-robolectric-10818077-i7"
+robolectricLatest = "15-robolectric-12650502-i7"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }

@@ -48,10 +48,13 @@ object LedgerSql {
 
     const val TX_ROW_SELECT = "SELECT t.*, pa.name AS partyName, pa.phone AS partyPhone, " +
         "pr.name AS productName, pr.unit AS productUnit, " +
-        "EXISTS(SELECT 1 FROM transactions r WHERE r.reversalOf = t.id) AS isReversed " +
+        "EXISTS(SELECT 1 FROM transactions r WHERE r.reversalOf = t.id) AS isReversed, " +
+        "pm.name AS payerName, pw.name AS authorName " +
         "FROM transactions t " +
         "LEFT JOIN parties pa ON pa.id = t.partyId " +
-        "LEFT JOIN products pr ON pr.id = t.productId"
+        "LEFT JOIN products pr ON pr.id = t.productId " +
+        "LEFT JOIN parties pm ON pm.id = t.member " +
+        "LEFT JOIN parties pw ON pw.id = t.author"
 
     const val SUMMARY_SELECT = "SELECT " +
         "COALESCE(SUM(CASE WHEN t.type = 'SALE' THEN t.totalPaisa ELSE 0 END), 0) AS sales, " +
@@ -236,7 +239,38 @@ interface LedgerDao {
     )
     fun observeIncomeByCategory(from: Long, to: Long): Flow<List<ExpenseCategoryTotal>>
 
+    @Query("${LedgerSql.TX_ROW_SELECT} WHERE t.reversalOf IS NULL AND (t.partyId = :id OR t.member = :id) ORDER BY t.occurredAt DESC")
+    fun observeMemberTx(id: String): Flow<List<TxRow>>
+
+    @Query("SELECT * FROM transactions")
+    fun observeAllTx(): Flow<List<TxEntity>>
+
+    @Query("SELECT * FROM parties WHERE deleted = 0 ORDER BY name COLLATE NOCASE, id")
+    fun observeMembers(): Flow<List<PartyEntity>>
+
+    // ---------------- Meals (mess) ----------------
+    @Upsert
+    suspend fun upsertMeals(meals: List<MealEntity>)
+
+    @Query("SELECT * FROM meals")
+    fun observeMeals(): Flow<List<MealEntity>>
+
+    @Query("SELECT * FROM meals")
+    suspend fun allMeals(): List<MealEntity>
+
     // ---------------- Sync bookkeeping ----------------
+    @Query("SELECT * FROM meals WHERE syncState = 'PENDING' ORDER BY updatedAt LIMIT :limit")
+    suspend fun pendingMeals(limit: Int): List<MealEntity>
+
+    @Query("UPDATE meals SET syncState = :state WHERE partyId = :partyId AND day = :day AND updatedAt = :updatedAt")
+    suspend fun setMealState(partyId: String, day: Long, updatedAt: Long, state: SyncState)
+
+    @Query("UPDATE meals SET syncState = 'PENDING' WHERE syncState = 'REJECTED'")
+    suspend fun requeueRejectedMeals()
+
+    @Query("UPDATE meals SET syncState = 'PENDING'")
+    suspend fun markAllMealsPending()
+
     @Query("SELECT * FROM parties WHERE syncState = 'PENDING' ORDER BY updatedAt LIMIT :limit")
     suspend fun pendingParties(limit: Int): List<PartyEntity>
 
@@ -259,7 +293,8 @@ interface LedgerDao {
         "SELECT (SELECT COUNT(*) FROM parties WHERE syncState = 'PENDING') AS parties, " +
             "(SELECT COUNT(*) FROM products WHERE syncState = 'PENDING') AS products, " +
             "(SELECT COUNT(*) FROM transactions WHERE syncState = 'PENDING') AS transactions, " +
-            "((SELECT COUNT(*) FROM parties WHERE syncState = 'REJECTED') + " +
+            "(SELECT COUNT(*) FROM meals WHERE syncState = 'PENDING') AS meals, " +
+            "((SELECT COUNT(*) FROM meals WHERE syncState = 'REJECTED') + (SELECT COUNT(*) FROM parties WHERE syncState = 'REJECTED') + " +
             "(SELECT COUNT(*) FROM products WHERE syncState = 'REJECTED') + " +
             "(SELECT COUNT(*) FROM transactions WHERE syncState = 'REJECTED')) AS rejected",
     )
@@ -269,7 +304,8 @@ interface LedgerDao {
         "SELECT (SELECT COUNT(*) FROM parties WHERE syncState = 'PENDING') AS parties, " +
             "(SELECT COUNT(*) FROM products WHERE syncState = 'PENDING') AS products, " +
             "(SELECT COUNT(*) FROM transactions WHERE syncState = 'PENDING') AS transactions, " +
-            "((SELECT COUNT(*) FROM parties WHERE syncState = 'REJECTED') + " +
+            "(SELECT COUNT(*) FROM meals WHERE syncState = 'PENDING') AS meals, " +
+            "((SELECT COUNT(*) FROM meals WHERE syncState = 'REJECTED') + (SELECT COUNT(*) FROM parties WHERE syncState = 'REJECTED') + " +
             "(SELECT COUNT(*) FROM products WHERE syncState = 'REJECTED') + " +
             "(SELECT COUNT(*) FROM transactions WHERE syncState = 'REJECTED')) AS rejected",
     )
@@ -286,7 +322,7 @@ interface LedgerDao {
 
     @Transaction
     suspend fun requeueRejected() {
-        requeueRejectedParties(); requeueRejectedProducts(); requeueRejectedTx()
+        requeueRejectedParties(); requeueRejectedProducts(); requeueRejectedTx(); requeueRejectedMeals()
     }
 
     @Query("UPDATE parties SET syncState = 'PENDING'")
@@ -301,6 +337,6 @@ interface LedgerDao {
     /** The book got another id on the server: everything has to be sent again. */
     @Transaction
     suspend fun markAllPending() {
-        markAllPartiesPending(); markAllProductsPending(); markAllTxPending()
+        markAllPartiesPending(); markAllProductsPending(); markAllTxPending(); markAllMealsPending()
     }
 }

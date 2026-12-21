@@ -4,12 +4,14 @@ import androidx.room.withTransaction
 import com.hisabbondhu.app.core.Dates
 import com.hisabbondhu.app.core.Limits
 import com.hisabbondhu.app.data.local.AppDatabase
+import com.hisabbondhu.app.data.local.MealEntity
 import com.hisabbondhu.app.data.local.PartyEntity
 import com.hisabbondhu.app.data.local.ProductEntity
 import com.hisabbondhu.app.data.local.TxEntity
 import com.hisabbondhu.app.data.prefs.SettingsStore
 import com.hisabbondhu.app.data.remote.AppJson
 import com.hisabbondhu.app.data.remote.dto.BusinessDto
+import com.hisabbondhu.app.data.remote.dto.MealDto
 import com.hisabbondhu.app.data.remote.dto.PartyDto
 import com.hisabbondhu.app.data.remote.dto.ProductDto
 import com.hisabbondhu.app.data.remote.dto.TxDto
@@ -31,6 +33,7 @@ data class BackupFile(
     val parties: List<PartyDto>,
     val products: List<ProductDto>,
     val transactions: List<TxDto>,
+    val meals: List<MealDto> = emptyList(),
 ) {
     companion object {
         const val FORMAT = "hisabbondhu-backup"
@@ -48,6 +51,7 @@ data class RestorePlan(
     val parties: List<PartyEntity>,
     val products: List<ProductEntity>,
     val transactions: List<TxEntity>,
+    val meals: List<MealEntity>,
     /** Rows that break the ledger rules (a damaged or edited file); the server would refuse them too. */
     val skipped: Int,
     /** Nothing written here yet: the book also takes over the kind, opening cash and own lists of the file. */
@@ -55,7 +59,7 @@ data class RestorePlan(
     /** The file is of another book than the open one; its entries would be mixed in. */
     val otherBook: Boolean,
 ) {
-    val nothingNew: Boolean get() = parties.isEmpty() && products.isEmpty() && transactions.isEmpty()
+    val nothingNew: Boolean get() = parties.isEmpty() && products.isEmpty() && transactions.isEmpty() && meals.isEmpty()
 }
 
 /**
@@ -77,6 +81,7 @@ class BackupRepository(
         parties = dao.allParties().map { it.toDto() },
         products = dao.allProducts().map { it.toDto() },
         transactions = dao.allTx().map { it.toDto() },
+        meals = dao.allMeals().map { it.toDto() },
     )
 
     fun encode(file: BackupFile): String = AppJson.encodeToString(BackupFile.serializer(), file)
@@ -102,6 +107,8 @@ class BackupRepository(
         val goodParties = file.parties.filter { it.valid() }.mapNotNull { it.toEntityOrNull() }.distinctBy { it.id }
         val goodProducts = file.products.filter { it.valid() }.map { it.toEntity() }.distinctBy { it.id }
         val goodTx = file.transactions.filter { it.valid() }.mapNotNull { it.toEntityOrNull() }.distinctBy { it.id }
+        val meals = dao.allMeals().associateBy { it.partyId to it.day }
+        val goodMeals = file.meals.filter { it.valid() }.map { it.toEntity() }.distinctBy { it.partyId to it.day }
         val now = Dates.now()
         return RestorePlan(
             file = file,
@@ -114,7 +121,9 @@ class BackupRepository(
                 newer(new.updatedAt, new.deleted, old?.updatedAt, old?.deleted, now)?.let { new.copy(updatedAt = it, syncState = SyncState.PENDING) }
             },
             transactions = goodTx.filter { it.id !in known }.map { it.copy(syncState = SyncState.PENDING) },
-            skipped = file.parties.size + file.products.size + file.transactions.size - goodParties.size - goodProducts.size - goodTx.size,
+            meals = goodMeals.filter { it.updatedAt > (meals[it.partyId to it.day]?.updatedAt ?: -1) }.map { it.copy(syncState = SyncState.PENDING) },
+            skipped = file.parties.size + file.products.size + file.transactions.size + file.meals.size -
+                goodParties.size - goodProducts.size - goodTx.size - goodMeals.size,
             bookIsEmpty = empty,
             otherBook = file.business?.id != book?.id,
         )
@@ -135,6 +144,7 @@ class BackupRepository(
             dao.upsertParties(plan.parties)
             dao.upsertProducts(plan.products)
             dao.insertAllTx(plan.transactions)
+            dao.upsertMeals(plan.meals)
             plan
         }
         val from = file.business
@@ -173,7 +183,10 @@ class BackupRepository(
     private fun money(vararg values: Long): Boolean = values.all { it in -Limits.MAX_PAISA..Limits.MAX_PAISA }
     private fun time(vararg values: Long?): Boolean = values.all { it == null || it in 0..MAX_TIME }
 
-    private fun PartyDto.valid() = id.id() && deviceId.id() && name.isNotBlank() && money(openingBalancePaisa) && time(createdAt, updatedAt, reminderAt)
+    private fun PartyDto.valid() = id.id() && deviceId.id() && name.isNotBlank() && money(openingBalancePaisa) &&
+        time(createdAt, updatedAt, reminderAt) && (extra?.length ?: 0) <= 1000
+
+    private fun MealDto.valid() = partyId.id() && deviceId.id() && day in 0..50_000 && time(updatedAt) && SLOTS.matches(slots) && GUESTS.matches(guests)
 
     private fun ProductDto.valid() = id.id() && deviceId.id() && name.isNotBlank() && unit.length in 1..20 &&
         money(purchasePricePaisa, salePricePaisa, openingStockMilli, minStockMilli) && time(createdAt, updatedAt)
@@ -184,7 +197,7 @@ class BackupRepository(
         val paid = paidPaisa * sign
         return id.id() && deviceId.id() && listOf(partyId, productId, reversalOf, memoId).all { it.idOrNone() } &&
             money(qtyMilli, ratePaisa, unitCostPaisa, discountPaisa, totalPaisa, paidPaisa) && time(occurredAt, createdAt) &&
-            (category?.length ?: 0) <= 40 && (member?.length ?: 0) <= 40 &&
+            (category?.length ?: 0) <= 40 && (member?.length ?: 0) <= 40 && (split?.length ?: 0) <= 2000 &&
             (type == TxType.STOCK_ADJUST.name || (total > 0 && paid in 0..total)) &&
             (partyId != null || (type != TxType.PAYMENT_IN.name && type != TxType.PAYMENT_OUT.name))
     }
@@ -193,5 +206,7 @@ class BackupRepository(
         const val MAX_BYTES = 30 * 1024 * 1024
         const val MAX_TIME = 4_102_444_800_000L
         val ID = Regex("[A-Za-z0-9-]{8,64}")
+        val SLOTS = Regex("(0|500|1000)(,(0|500|1000)){0,4}")
+        val GUESTS = Regex("\\d{1,2}(,\\d{1,2}){0,4}")
     }
 }

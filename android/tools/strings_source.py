@@ -721,4 +721,5 @@ S = {
 "widget_name": ("Quick entry", "ঝটপট হিসাব"),
 "widget_desc": ("Write an expense from the home screen with one tap", "হোম স্ক্রিন থেকে এক চাপে খরচ লিখুন"),
 "widget_add": ("Add widget to home screen", "হোম স্ক্রিনে উইজেট দিন"),
+"mess_error_closed": ("This month is closed. Only the manager can open it again.", "এই মাসের হিসাব বন্ধ। শুধু ম্যানেজার আবার খুলতে পারেন।"),
 }

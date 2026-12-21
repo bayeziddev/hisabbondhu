@@ -6,7 +6,7 @@ export type Ctx = { waitUntil(p: Promise<unknown>): void };
 /** Deletes books with all their rows, and runs [more] in the same transaction. */
 export async function deleteBusinesses(env: Env, ids: string[], more: D1PreparedStatement[], ctx?: Ctx): Promise<void> {
   const db = env.DB;
-  const tables = ['transactions', 'products', 'parties', 'business_members', 'audit_logs'];
+  const tables = ['transactions', 'products', 'parties', 'business_members', 'audit_logs', 'meals', 'mess_codes', 'mess_requests', 'mess_proposals'];
   const stmts = ids.flatMap((id) => [
     ...tables.map((table) => db.prepare(`DELETE FROM ${table} WHERE business_id = ?`).bind(id)),
     db.prepare('DELETE FROM businesses WHERE id = ?').bind(id),
