@@ -27,7 +27,9 @@
 
 ## Every update
 - [ ] Push to `main` (or tag `vX.Y.Z`) → new AAB with a higher versionCode automatically.
-- [ ] Upload AAB to internal testing → test → promote to production.
+- [ ] Tag `vX.Y.Z` and wait for the Android workflow (signed AAB in the GitHub Release).
+- [ ] Actions → **Google Play — release (manual)** → `internal` → test on a phone → `production` (20% → 50% → 100%).
+      Or upload the AAB by hand in Play Console.
 
 ## Release notes template
 ```

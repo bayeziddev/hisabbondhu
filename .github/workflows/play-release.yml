@@ -1,0 +1,71 @@
+name: Google Play — release (manual)
+
+# Never runs by itself: only from Actions → this workflow → "Run workflow", on main.
+#   check       tests the key and permissions; publishes nothing
+#   internal    AAB of the GitHub Release <tag> → internal testing
+#   production  the same, already tested version → production, to <percent>% of users
+# Setup: docs/SECRETS.md section 4. Script: .github/scripts/play-release.mjs
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'What to do (check publishes nothing)'
+        type: choice
+        options: [ check, internal, production ]
+        default: check
+        required: true
+      tag:
+        description: 'Version tag, e.g. v1.1.0 (for internal and production)'
+        required: false
+      percent:
+        description: 'Production only: percent of users (100 = everyone)'
+        default: '20'
+        required: false
+      confirm:
+        description: 'Production only: type PUBLISH'
+        required: false
+
+concurrency:
+  group: play-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  play:
+    name: Play ${{ inputs.mode }}
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: google-play
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Test the release script
+        run: node --test .github/scripts/play-release.test.mjs
+      - name: Check the tag
+        if: inputs.mode != 'check'
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Write the tag like v1.1.0"; exit 1; }
+      - name: Get the signed AAB from the GitHub Release
+        if: inputs.mode == 'internal'
+        env:
+          TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$TAG" --pattern "HisabBondhu-${TAG#v}-release.aab" --output "$RUNNER_TEMP/app.aab" \
+            || { echo "::error::No signed AAB in release $TAG. Push the tag and wait for the Android workflow."; exit 1; }
+      - name: Google Play
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          MODE: ${{ inputs.mode }}
+          TAG: ${{ inputs.tag }}
+          PERCENT: ${{ inputs.percent }}
+          CONFIRM: ${{ inputs.confirm }}
+          AAB: ${{ runner.temp }}/app.aab
+        run: node .github/scripts/play-release.mjs

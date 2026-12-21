@@ -12,6 +12,9 @@ on:
       - 'website/**'
       - 'README.md'
       - '.github/workflows/api-contract.yml'
+      - '.github/workflows/play-release.yml'
+      - '.github/scripts/**'
+      - 'docs/play-store/release-notes.md'
   pull_request:
     paths:
       - 'backend/src/**'
@@ -20,6 +23,9 @@ on:
       - 'website/**'
       - 'README.md'
       - '.github/workflows/api-contract.yml'
+      - '.github/workflows/play-release.yml'
+      - '.github/scripts/**'
+      - 'docs/play-store/release-notes.md'
   workflow_dispatch:
 
 permissions:
@@ -36,3 +42,4 @@ jobs:
         with:
           node-version: '22'
       - run: node backend/scripts/check-api.mjs
+      - run: node --test .github/scripts/play-release.test.mjs
