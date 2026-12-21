@@ -100,6 +100,7 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = true
+        unitTests.isIncludeAndroidResources = true
     }
 }
 
@@ -148,11 +149,18 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.okhttp.logging)
     implementation(libs.android.installreferrer) // reads the referral code from a Play Store link
+    implementation(libs.play.review) // Google Play In-App Review
 
     coreLibraryDesugaring(libs.desugar.jdk.libs)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(libs.robolectric) // real Room database and PDF drawing in JVM tests
+
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    debugImplementation(libs.androidx.compose.ui.test.manifest) // empty activity for the screen tests, debug build only
 
     // Screenshot tour (android/tools/screenshot-tour.sh) — runs on emulators in CI
     androidTestImplementation(libs.androidx.test.runner)

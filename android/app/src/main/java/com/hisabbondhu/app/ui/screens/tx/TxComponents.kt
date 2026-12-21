@@ -32,6 +32,7 @@ import com.hisabbondhu.app.ui.money
 import com.hisabbondhu.app.ui.qty
 import com.hisabbondhu.app.ui.theme.LocalMoneyColors
 import com.hisabbondhu.app.ui.time
+import com.hisabbondhu.app.ui.unitRes
 
 /** One ledger line used on Home, party profile, product history and the full history screen. */
 @Composable
@@ -52,7 +53,7 @@ fun TxListItem(row: TxRow, showDate: Boolean = true, onClick: () -> Unit) {
         add(if (showDate) "$dateText • $timeText" else timeText)
     }.joinToString(" • ")
     val amountText = when (t.type) {
-        TxType.STOCK_ADJUST -> qty(t.qtyMilli) + " " + (row.productUnit ?: "")
+        TxType.STOCK_ADJUST -> qty(t.qtyMilli) + row.productUnit?.let { " " + stringResource(unitRes(it)) }.orEmpty()
         TxType.PAYMENT_IN, TxType.PAYMENT_OUT -> money(t.paidPaisa)
         else -> money(t.totalPaisa)
     }
@@ -118,6 +119,13 @@ fun TxListItem(row: TxRow, showDate: Boolean = true, onClick: () -> Unit) {
             }
         }
     }
+}
+
+/** "2 kg × ৳120 − ৳10" */
+@Composable
+fun lineDetail(qtyMilli: Long, unit: String?, ratePaisa: Long, discountPaisa: Long): String {
+    val quantity = qty(qtyMilli) + unit?.let { " " + stringResource(unitRes(it)) }.orEmpty()
+    return "$quantity × ${money(ratePaisa)}" + if (discountPaisa != 0L) " − ${money(discountPaisa)}" else ""
 }
 
 @Composable

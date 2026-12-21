@@ -1,5 +1,6 @@
 package com.hisabbondhu.app.data.repo
 
+import com.hisabbondhu.app.core.Limits
 import com.hisabbondhu.app.data.local.PartyEntity
 import com.hisabbondhu.app.data.local.ProductEntity
 import com.hisabbondhu.app.data.local.TxEntity
@@ -14,7 +15,8 @@ import com.hisabbondhu.app.domain.SyncState
 import com.hisabbondhu.app.domain.TxType
 
 fun BusinessProfile.toDto() = BusinessDto(
-    id = id, name = name, ownerName = ownerName, phone = phone, address = address,
+    id = id, name = name.take(Limits.NAME), ownerName = ownerName.take(Limits.NAME), phone = phone.take(Limits.PHONE),
+    address = address.take(Limits.ADDRESS),
     businessType = type, openingCashPaisa = openingCashPaisa, updatedAt = updatedAt,
 )
 
@@ -24,7 +26,8 @@ fun BusinessDto.toProfile() = BusinessProfile(
 )
 
 fun PartyEntity.toDto() = PartyDto(
-    id = id, type = type.name, name = name, phone = phone, address = address, note = note,
+    id = id, type = type.name, name = name.take(Limits.NAME), phone = phone?.take(Limits.PHONE),
+    address = address?.take(Limits.ADDRESS), note = note?.take(Limits.PARTY_NOTE),
     openingBalancePaisa = openingBalancePaisa, reminderAt = reminderAt, createdAt = createdAt,
     updatedAt = updatedAt, deleted = deleted, deviceId = deviceId,
 )
@@ -39,7 +42,8 @@ fun PartyDto.toEntityOrNull(): PartyEntity? {
 }
 
 fun ProductEntity.toDto() = ProductDto(
-    id = id, name = name, category = category, sku = sku, barcode = barcode, unit = unit,
+    id = id, name = name.take(Limits.PRODUCT_NAME), category = category?.take(Limits.CATEGORY),
+    sku = sku?.take(Limits.CODE), barcode = barcode?.take(Limits.CODE), unit = unit,
     purchasePricePaisa = purchasePricePaisa, salePricePaisa = salePricePaisa,
     openingStockMilli = openingStockMilli, minStockMilli = minStockMilli, createdAt = createdAt,
     updatedAt = updatedAt, deleted = deleted, deviceId = deviceId,
@@ -56,7 +60,8 @@ fun TxEntity.toDto() = TxDto(
     id = id, type = type.name, partyId = partyId, productId = productId, qtyMilli = qtyMilli,
     ratePaisa = ratePaisa, unitCostPaisa = unitCostPaisa, discountPaisa = discountPaisa,
     totalPaisa = totalPaisa, paidPaisa = paidPaisa, method = method.name, category = category,
-    note = note, occurredAt = occurredAt, createdAt = createdAt, deviceId = deviceId, reversalOf = reversalOf,
+    note = note?.take(Limits.TX_NOTE), occurredAt = occurredAt, createdAt = createdAt, deviceId = deviceId,
+    reversalOf = reversalOf, memoId = memoId,
 )
 
 fun TxDto.toEntityOrNull(): TxEntity? {
@@ -67,6 +72,6 @@ fun TxDto.toEntityOrNull(): TxEntity? {
         ratePaisa = ratePaisa, unitCostPaisa = unitCostPaisa, discountPaisa = discountPaisa,
         totalPaisa = totalPaisa, paidPaisa = paidPaisa, method = m, category = category, note = note,
         occurredAt = occurredAt, createdAt = createdAt, deviceId = deviceId, reversalOf = reversalOf,
-        syncState = SyncState.SYNCED,
+        syncState = SyncState.SYNCED, memoId = memoId,
     )
 }

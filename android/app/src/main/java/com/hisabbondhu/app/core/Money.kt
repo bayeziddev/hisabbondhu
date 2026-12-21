@@ -53,6 +53,27 @@ object Money {
         return if (bengali) toBengaliDigits(out) else out
     }
 
+    /**
+     * Cleans what is typed or pasted into a number field so that it can always be parsed: Bangla and English digits,
+     * one decimal point, limited length. Without this "12.5.0" or "৳ 1.255" silently became 0.
+     */
+    fun cleanNumber(input: String, maxWhole: Int, maxDecimals: Int): String {
+        val sb = StringBuilder()
+        var whole = 0
+        var decimals = -1 // -1 = no decimal point yet
+        for (c in input) {
+            when {
+                c == '.' && decimals < 0 -> { sb.append(c); decimals = 0 }
+                c !in '0'..'9' && c !in '০'..'৯' -> Unit
+                decimals < 0 && whole < maxWhole -> { sb.append(c); whole++ }
+                decimals in 0 until maxDecimals -> { sb.append(c); decimals++ }
+            }
+        }
+        return sb.toString()
+    }
+
+    fun cleanInput(input: String): String = cleanNumber(input, maxWhole = 10, maxDecimals = 2)
+
     private val amountRegex = Regex("^\\d{0,12}(\\.\\d{0,2})?$")
 
     /** Parses "1,250.50", "১২৫০" or "৳ 500" into paisa. Returns null when invalid or empty. */
@@ -83,6 +104,8 @@ object Money {
 object Qty {
     private val qtyRegex = Regex("^\\d{0,9}(\\.\\d{0,3})?$")
 
+    fun cleanInput(input: String): String = Money.cleanNumber(input, maxWhole = 9, maxDecimals = 3)
+
     fun parseToMilli(input: String): Long? {
         val cleaned = Money.toAsciiDigits(input).replace(",", "").trim()
         if (cleaned.isEmpty() || cleaned == ".") return null
@@ -111,6 +134,9 @@ object Qty {
         return if (frac == 0) whole.toString() else "$whole." + frac.toString().padStart(3, '0').trimEnd('0')
     }
 
-    /** total paisa for qty (milli) × rate (paisa per unit), rounded half-up. */
-    fun lineTotal(qtyMilli: Long, ratePaisa: Long): Long = (qtyMilli * ratePaisa + 500) / 1000
+    /** total paisa for qty (milli) × rate (paisa per unit), rounded half-up. Never overflows: huge totals are capped. */
+    fun lineTotal(qtyMilli: Long, ratePaisa: Long): Long {
+        if (qtyMilli > 0 && ratePaisa > (Long.MAX_VALUE - 500) / qtyMilli) return Long.MAX_VALUE / 1000
+        return (qtyMilli * ratePaisa + 500) / 1000
+    }
 }

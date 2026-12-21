@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.hisabbondhu.app.core.newId
+import com.hisabbondhu.app.data.remote.TokenStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -48,7 +49,7 @@ data class SyncInfo(
 
 data class SyncCursors(val parties: Long = 0, val products: Long = 0, val transactions: Long = 0)
 
-class SettingsStore(private val context: Context) {
+class SettingsStore(private val context: Context) : TokenStore {
     private object K {
         val onboardingDone = booleanPreferencesKey("onboarding_done")
         val languageChosen = booleanPreferencesKey("language_chosen")
@@ -81,6 +82,7 @@ class SettingsStore(private val context: Context) {
         val cursorTx = longPreferencesKey("cursor_tx")
 
         val remindersEnabled = booleanPreferencesKey("reminders_enabled")
+        val reviewAskedAt = longPreferencesKey("review_asked_at")
         val messageSignature = stringPreferencesKey("message_signature")
         val referralFromInstall = stringPreferencesKey("referral_from_install")
         val referralRetry = stringPreferencesKey("referral_retry")
@@ -127,6 +129,11 @@ class SettingsStore(private val context: Context) {
     suspend fun setOnboardingDone() = context.dataStore.edit { it[K.onboardingDone] = true }
 
     suspend fun setRemindersEnabled(enabled: Boolean) = context.dataStore.edit { it[K.remindersEnabled] = enabled }
+
+    /** When the Play review prompt was last requested (0 = never). */
+    suspend fun reviewAskedAt(): Long = data.first()[K.reviewAskedAt] ?: 0L
+
+    suspend fun setReviewAskedAt(at: Long) = context.dataStore.edit { it[K.reviewAskedAt] = at }
 
     suspend fun deviceId(): String {
         data.first()[K.deviceId]?.let { return it }
@@ -190,16 +197,25 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setBusinessLinked(linked: Boolean) = context.dataStore.edit { it[K.bizLinked] = linked }
 
-    suspend fun updateTokens(access: String, refresh: String) {
+    override suspend fun tokens(): Pair<String?, String>? = currentAuth().let { a -> a.refreshToken?.let { a.accessToken to it } }
+
+    /** false when the user signed out (or into another account) while the refresh was on its way. */
+    override suspend fun replaceTokens(oldRefresh: String, access: String, refresh: String): Boolean {
+        var replaced = false
         context.dataStore.edit {
-            it[K.accessToken] = access
-            it[K.refreshToken] = refresh
+            replaced = it[K.refreshToken] == oldRefresh
+            if (replaced) {
+                it[K.accessToken] = access
+                it[K.refreshToken] = refresh
+            }
         }
+        return replaced
     }
 
     /** Session ended (expired or revoked). Local data stays; logging in again with the same account resumes it. */
-    suspend fun clearAuth() {
+    override suspend fun endSession(oldRefresh: String) {
         context.dataStore.edit {
+            if (it[K.refreshToken] != oldRefresh) return@edit
             it.remove(K.accessToken); it.remove(K.refreshToken)
             it.remove(K.lastSyncError)
         }
@@ -249,9 +265,11 @@ class SettingsStore(private val context: Context) {
         context.dataStore.edit { prefs ->
             val lang = prefs[K.languageChosen]
             val referrerRead = prefs[K.installReferrerChecked]
+            val reviewAsked = prefs[K.reviewAskedAt]
             prefs.clear()
             if (keepLanguage && lang != null) prefs[K.languageChosen] = lang
             if (referrerRead != null) prefs[K.installReferrerChecked] = referrerRead
+            if (reviewAsked != null) prefs[K.reviewAskedAt] = reviewAsked
         }
     }
 }

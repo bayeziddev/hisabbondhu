@@ -2,6 +2,7 @@ package com.hisabbondhu.app.data.repo
 
 import androidx.room.withTransaction
 import com.hisabbondhu.app.core.Dates
+import com.hisabbondhu.app.core.Limits
 import com.hisabbondhu.app.core.newId
 import com.hisabbondhu.app.data.local.AppDatabase
 import com.hisabbondhu.app.data.local.PartyEntity
@@ -13,6 +14,7 @@ import com.hisabbondhu.app.domain.PartyType
 import com.hisabbondhu.app.domain.PayMethod
 import com.hisabbondhu.app.domain.SyncState
 import com.hisabbondhu.app.domain.TxType
+import java.util.UUID
 
 data class TxDraft(
     val type: TxType,
@@ -31,8 +33,14 @@ data class TxDraft(
 
 /** Validation failure with a machine-readable reason that the UI maps to a Bangla message. */
 class LedgerValidationException(val reason: Reason) : IllegalArgumentException(reason.name) {
-    enum class Reason { AMOUNT_REQUIRED, PAID_TOO_HIGH, PARTY_REQUIRED, PRODUCT_REQUIRED, QTY_REQUIRED, ALREADY_REVERSED, NOT_FOUND }
+    enum class Reason { AMOUNT_REQUIRED, PAID_TOO_HIGH, PARTY_REQUIRED, PRODUCT_REQUIRED, QTY_REQUIRED, AMOUNT_TOO_LARGE, ALREADY_REVERSED, NOT_FOUND }
 }
+
+/**
+ * The same id on every phone, so cancelling one entry on two phones before they sync still cancels it only once
+ * (the server and Room ignore a row whose id they already have).
+ */
+fun reversalId(originalId: String): String = UUID.nameUUIDFromBytes("reversal:$originalId".toByteArray()).toString()
 
 class LedgerRepository(
     private val db: AppDatabase,
@@ -57,7 +65,7 @@ class LedgerRepository(
 
     fun recent(limit: Int) = dao.observeRecent(limit)
     fun range(from: Long, to: Long, limit: Int = 500) = dao.observeRange(from, to, limit)
-    fun transaction(id: String) = dao.observeTxRow(id)
+    fun entry(id: String) = dao.observeEntry(id)
 
     fun summary(from: Long, to: Long) = dao.observeSummary(from, to)
     fun methodTotals(from: Long, to: Long) = dao.observeMethodTotals(from, to)
@@ -77,7 +85,6 @@ class LedgerRepository(
         address: String?,
         note: String?,
         openingBalancePaisa: Long,
-        reminderAt: Long?,
     ): String {
         val now = Dates.now()
         val existing = id?.let { dao.getParty(it) }
@@ -89,7 +96,7 @@ class LedgerRepository(
             address = address?.trim()?.ifBlank { null },
             note = note?.trim()?.ifBlank { null },
             openingBalancePaisa = openingBalancePaisa,
-            reminderAt = reminderAt,
+            reminderAt = existing?.reminderAt, // changed only by setReminder()
             createdAt = existing?.createdAt ?: now,
             updatedAt = maxOf(now, (existing?.updatedAt ?: 0) + 1),
             deleted = false,
@@ -177,63 +184,74 @@ class LedgerRepository(
     }
 
     /** Validates and stores a new transaction. Ledger, stock and cash update together (one SQL row). */
-    suspend fun addTransaction(draft: TxDraft): TxEntity {
-        validate(draft)
-        val product = draft.productId?.let { dao.getProduct(it) }
-        val unitCost = if (draft.type == TxType.SALE || draft.type == TxType.SALE_RETURN) {
-            product?.purchasePricePaisa ?: 0
-        } else {
-            0
+    suspend fun addTransaction(draft: TxDraft): TxEntity = addMemo(listOf(draft)).single()
+
+    /** Stores products sold (or bought, returned) together: one row each, all of them or none. */
+    suspend fun addMemo(drafts: List<TxDraft>): List<TxEntity> {
+        drafts.forEach { validate(it) }
+        if (drafts.sumOf { it.totalPaisa } > Limits.MAX_PAISA) {
+            throw LedgerValidationException(LedgerValidationException.Reason.AMOUNT_TOO_LARGE)
         }
         val now = Dates.now()
-        val tx = TxEntity(
-            id = newId(),
-            type = draft.type,
-            partyId = draft.partyId,
-            productId = draft.productId,
-            qtyMilli = if (product != null) draft.qtyMilli else 0,
-            ratePaisa = draft.ratePaisa,
-            unitCostPaisa = unitCost,
-            discountPaisa = draft.discountPaisa,
-            totalPaisa = draft.totalPaisa,
-            paidPaisa = draft.paidPaisa,
-            method = draft.method,
-            category = draft.category,
-            note = draft.note?.trim()?.ifBlank { null },
-            occurredAt = draft.occurredAt,
-            createdAt = now,
-            deviceId = settings.deviceId(),
-            reversalOf = null,
-        )
-        dao.insertTx(tx)
+        val memoId = if (drafts.size > 1) newId() else null
+        val deviceId = settings.deviceId()
+        val rows = drafts.mapIndexed { i, draft ->
+            val product = draft.productId?.let { dao.getProduct(it) }
+            TxEntity(
+                id = newId(),
+                type = draft.type,
+                partyId = draft.partyId,
+                productId = draft.productId,
+                qtyMilli = if (product != null) draft.qtyMilli else 0,
+                ratePaisa = draft.ratePaisa,
+                unitCostPaisa = if (draft.type == TxType.SALE || draft.type == TxType.SALE_RETURN) product?.purchasePricePaisa ?: 0 else 0,
+                discountPaisa = draft.discountPaisa,
+                totalPaisa = draft.totalPaisa,
+                paidPaisa = draft.paidPaisa,
+                method = draft.method,
+                category = draft.category,
+                note = draft.note?.trim()?.ifBlank { null },
+                occurredAt = draft.occurredAt,
+                createdAt = now + i, // keeps the products in the order they were added
+                deviceId = deviceId,
+                reversalOf = null,
+                memoId = memoId,
+            )
+        }
+        dao.insertAllTx(rows)
         onLocalChange()
-        return tx
+        return rows
     }
 
-    /** Cancels a transaction by appending a mirror row with negated amounts (audit-safe). */
-    suspend fun reverseTransaction(id: String): TxEntity {
-        val reversal = db.withTransaction {
+    /** Cancels an entry — with every product of its memo — by appending mirror rows with negated amounts (audit-safe). */
+    suspend fun reverseTransaction(id: String) {
+        val deviceId = settings.deviceId()
+        db.withTransaction {
             val original = dao.getTx(id)
                 ?: throw LedgerValidationException(LedgerValidationException.Reason.NOT_FOUND)
-            if (original.reversalOf != null || dao.reversalCount(id) > 0) {
+            if (original.reversalOf != null) {
                 throw LedgerValidationException(LedgerValidationException.Reason.ALREADY_REVERSED)
             }
-            val r = original.copy(
-                id = newId(),
-                qtyMilli = -original.qtyMilli,
-                totalPaisa = -original.totalPaisa,
-                paidPaisa = -original.paidPaisa,
-                discountPaisa = -original.discountPaisa,
-                createdAt = Dates.now(),
-                deviceId = settings.deviceId(),
-                reversalOf = original.id,
-                syncState = SyncState.PENDING,
+            val open = (original.memoId?.let { dao.memoTx(it) } ?: listOf(original)).filter { dao.reversalCount(it.id) == 0 }
+            if (open.isEmpty()) throw LedgerValidationException(LedgerValidationException.Reason.ALREADY_REVERSED)
+            val now = Dates.now()
+            dao.insertAllTx(
+                open.map {
+                    it.copy(
+                        id = reversalId(it.id),
+                        qtyMilli = -it.qtyMilli,
+                        totalPaisa = -it.totalPaisa,
+                        paidPaisa = -it.paidPaisa,
+                        discountPaisa = -it.discountPaisa,
+                        createdAt = now,
+                        deviceId = deviceId,
+                        reversalOf = it.id,
+                        syncState = SyncState.PENDING,
+                    )
+                },
             )
-            dao.insertTx(r)
-            r
         }
         onLocalChange()
-        return reversal
     }
 
     private fun validate(d: TxDraft) {
@@ -243,6 +261,7 @@ class LedgerRepository(
             if (d.qtyMilli == 0L) fail(LedgerValidationException.Reason.QTY_REQUIRED)
             return
         }
+        if (d.totalPaisa > Limits.MAX_PAISA) fail(LedgerValidationException.Reason.AMOUNT_TOO_LARGE)
         if (d.totalPaisa <= 0) fail(LedgerValidationException.Reason.AMOUNT_REQUIRED)
         if (d.paidPaisa < 0 || d.paidPaisa > d.totalPaisa) fail(LedgerValidationException.Reason.PAID_TOO_HIGH)
         if (Ledger.needsParty(d.type) && d.partyId == null) fail(LedgerValidationException.Reason.PARTY_REQUIRED)

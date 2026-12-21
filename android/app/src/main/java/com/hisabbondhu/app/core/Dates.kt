@@ -4,6 +4,10 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flow
 
 enum class ReportPeriod { TODAY, YESTERDAY, LAST_7_DAYS, THIS_MONTH, LAST_MONTH, ALL }
 
@@ -26,6 +30,17 @@ object Dates {
     fun startOfDay(date: LocalDate): Long = date.atStartOfDay(zone).toInstant().toEpochMilli()
 
     fun startOfToday(now: Long = now()): Long = startOfDay(localDate(now))
+
+    /** Start of the current day; emits again after midnight so an app left open never keeps showing yesterday. */
+    fun today(clock: () -> Long = ::now): Flow<Long> = flow {
+        while (true) {
+            val now = clock()
+            val start = startOfToday(now)
+            emit(start)
+            val untilMidnight = startOfDay(localDate(now).plusDays(1)) - now
+            delay(untilMidnight.coerceIn(1, 60_000)) // re-check every minute: the clock can be changed by hand
+        }
+    }.distinctUntilChanged()
 
     /** Returns [from, to) for a report period. */
     fun range(period: ReportPeriod, now: Long = now()): Pair<Long, Long> {
@@ -72,6 +87,12 @@ object Dates {
 
     fun formatDateTime(ms: Long, bengali: Boolean): String =
         formatDate(ms, bengali) + ", " + formatTime(ms, bengali)
+
+    /** Milliseconds from [now] until the clock next shows [hour]:00 in Bangladesh. */
+    fun untilNext(hour: Int, now: Long = now()): Long {
+        val today = localDate(now).atTime(hour, 0).atZone(zone).toInstant().toEpochMilli()
+        return if (today > now) today - now else today + 24L * 3600 * 1000 - now
+    }
 
     /** Combine a picked calendar date with the current wall-clock time. */
     fun withDate(date: LocalDate, now: Long = now()): Long {

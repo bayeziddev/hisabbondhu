@@ -44,6 +44,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.hisabbondhu.app.R
 import com.hisabbondhu.app.core.Dates
+import com.hisabbondhu.app.core.Limits
 import com.hisabbondhu.app.core.Money
 import com.hisabbondhu.app.core.newId
 import com.hisabbondhu.app.data.prefs.BusinessProfile
@@ -153,7 +154,7 @@ fun BusinessSetupScreen(editMode: Boolean = false, onDone: () -> Unit = {}) {
             }
             OutlinedTextField(
                 value = name,
-                onValueChange = { name = it; nameError = false },
+                onValueChange = { name = it.take(Limits.NAME); nameError = false },
                 label = { Text(stringResource(R.string.shop_name) + " *") },
                 isError = nameError,
                 supportingText = if (nameError) { { Text(stringResource(R.string.error_required)) } } else null,
@@ -163,14 +164,14 @@ fun BusinessSetupScreen(editMode: Boolean = false, onDone: () -> Unit = {}) {
             )
             Spacer(Modifier.height(10.dp))
             OutlinedTextField(
-                value = owner, onValueChange = { owner = it },
+                value = owner, onValueChange = { owner = it.take(Limits.NAME) },
                 label = { Text(stringResource(R.string.owner_name)) }, singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(10.dp))
             OutlinedTextField(
-                value = phone, onValueChange = { phone = it.filter { c -> c.isDigit() || c == '+' } },
+                value = phone, onValueChange = { phone = it.filter { c -> c.isDigit() || c == '+' }.take(Limits.PHONE) },
                 label = { Text(stringResource(R.string.mobile_number)) }, singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                 modifier = Modifier.fillMaxWidth(),
@@ -195,7 +196,7 @@ fun BusinessSetupScreen(editMode: Boolean = false, onDone: () -> Unit = {}) {
             )
             Spacer(Modifier.height(6.dp))
             OutlinedTextField(
-                value = address, onValueChange = { address = it },
+                value = address, onValueChange = { address = it.take(Limits.ADDRESS) },
                 label = { Text(stringResource(R.string.address)) },
                 modifier = Modifier.fillMaxWidth(), minLines = 2,
             )

@@ -42,6 +42,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import com.hisabbondhu.app.R
+import com.hisabbondhu.app.core.Limits
 import com.hisabbondhu.app.core.Money
 import com.hisabbondhu.app.domain.PartyType
 import com.hisabbondhu.app.ui.appContainer
@@ -72,7 +73,6 @@ fun PartyEditScreen(nav: NavHostController) {
     var address by rememberSaveable { mutableStateOf("") }
     var opening by rememberSaveable { mutableStateOf("") }
     var note by rememberSaveable { mutableStateOf("") }
-    var reminderAt by remember { mutableStateOf<Long?>(null) }
     var loaded by rememberSaveable { mutableStateOf(false) }
     var nameError by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
@@ -81,7 +81,7 @@ fun PartyEditScreen(nav: NavHostController) {
         if (id != null && !loaded) {
             container.ledger.getParty(id)?.let {
                 name = it.name; phone = it.phone.orEmpty(); address = it.address.orEmpty()
-                opening = Money.toInput(it.openingBalancePaisa); note = it.note.orEmpty(); reminderAt = it.reminderAt
+                opening = Money.toInput(it.openingBalancePaisa); note = it.note.orEmpty()
             }
         }
         loaded = true
@@ -123,7 +123,7 @@ fun PartyEditScreen(nav: NavHostController) {
                     scope.launch {
                         container.ledger.saveParty(
                             id = id, type = type, name = name, phone = phone, address = address, note = note,
-                            openingBalancePaisa = Money.parseToPaisa(opening) ?: 0, reminderAt = reminderAt,
+                            openingBalancePaisa = Money.parseToPaisa(opening) ?: 0,
                         )
                         nav.popBackStack()
                     }
@@ -138,7 +138,7 @@ fun PartyEditScreen(nav: NavHostController) {
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(
                 value = name,
-                onValueChange = { name = it; nameError = false },
+                onValueChange = { name = it.take(Limits.NAME); nameError = false },
                 label = { Text(stringResource(R.string.name) + " *") },
                 isError = nameError,
                 supportingText = if (nameError) { { Text(stringResource(R.string.error_required)) } } else null,
@@ -149,7 +149,7 @@ fun PartyEditScreen(nav: NavHostController) {
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(
                 value = phone,
-                onValueChange = { phone = it.filter { c -> c.isDigit() || c == '+' } },
+                onValueChange = { phone = it.filter { c -> c.isDigit() || c == '+' }.take(Limits.PHONE) },
                 label = { Text(stringResource(R.string.mobile_number)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
@@ -169,13 +169,13 @@ fun PartyEditScreen(nav: NavHostController) {
             )
             Spacer(Modifier.height(4.dp))
             OutlinedTextField(
-                value = address, onValueChange = { address = it },
+                value = address, onValueChange = { address = it.take(Limits.ADDRESS) },
                 label = { Text(stringResource(R.string.address)) },
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(
-                value = note, onValueChange = { note = it },
+                value = note, onValueChange = { note = it.take(Limits.PARTY_NOTE) },
                 label = { Text(stringResource(R.string.note)) },
                 modifier = Modifier.fillMaxWidth(), minLines = 2,
             )

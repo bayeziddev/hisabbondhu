@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Upsert
 import com.hisabbondhu.app.domain.PartyType
 import com.hisabbondhu.app.domain.SyncState
@@ -64,7 +65,7 @@ object LedgerSql {
         "COALESCE(SUM(CASE WHEN t.type = 'SALE_RETURN' THEN t.qtyMilli * t.unitCostPaisa / 1000 ELSE 0 END), 0) AS costOfReturns, " +
         "COALESCE(SUM(CASE WHEN t.type = 'PAYMENT_IN' THEN t.paidPaisa ELSE 0 END), 0) AS paymentsIn, " +
         "COALESCE(SUM(CASE WHEN t.type = 'PAYMENT_OUT' THEN t.paidPaisa ELSE 0 END), 0) AS paymentsOut, " +
-        "COUNT(CASE WHEN t.reversalOf IS NULL THEN 1 END) AS txCount " +
+        "COUNT(DISTINCT CASE WHEN t.reversalOf IS NULL THEN COALESCE(t.memoId, t.id) END) AS txCount " +
         "FROM transactions t WHERE t.occurredAt >= :from AND t.occurredAt < :to"
 }
 
@@ -151,17 +152,30 @@ interface LedgerDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertTx(tx: TxEntity)
 
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertAllTx(list: List<TxEntity>)
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertTxIgnore(list: List<TxEntity>)
 
     @Query("SELECT * FROM transactions WHERE id = :id")
     suspend fun getTx(id: String): TxEntity?
 
+    @Query("SELECT * FROM transactions WHERE memoId = :memoId AND reversalOf IS NULL")
+    suspend fun memoTx(memoId: String): List<TxEntity>
+
+    @Query("SELECT COUNT(DISTINCT COALESCE(memoId, id)) FROM transactions WHERE reversalOf IS NULL")
+    suspend fun entryCount(): Int
+
     @Query("SELECT COUNT(*) FROM transactions WHERE reversalOf = :id")
     suspend fun reversalCount(id: String): Int
 
-    @Query("${LedgerSql.TX_ROW_SELECT} WHERE t.id = :id")
-    fun observeTxRow(id: String): Flow<TxRow?>
+    /** The entry itself, or every product of the memo it belongs to (in the order they were added). */
+    @Query(
+        "${LedgerSql.TX_ROW_SELECT} WHERE t.id = :id OR (t.reversalOf IS NULL AND t.memoId = " +
+            "(SELECT m.memoId FROM transactions m WHERE m.id = :id AND m.reversalOf IS NULL)) ORDER BY t.createdAt, t.id",
+    )
+    fun observeEntry(id: String): Flow<List<TxRow>>
 
     @Query("${LedgerSql.TX_ROW_SELECT} WHERE t.reversalOf IS NULL ORDER BY t.occurredAt DESC LIMIT :limit")
     fun observeRecent(limit: Int): Flow<List<TxRow>>
@@ -228,16 +242,36 @@ interface LedgerDao {
     @Query(
         "SELECT (SELECT COUNT(*) FROM parties WHERE syncState = 'PENDING') AS parties, " +
             "(SELECT COUNT(*) FROM products WHERE syncState = 'PENDING') AS products, " +
-            "(SELECT COUNT(*) FROM transactions WHERE syncState = 'PENDING') AS transactions",
+            "(SELECT COUNT(*) FROM transactions WHERE syncState = 'PENDING') AS transactions, " +
+            "((SELECT COUNT(*) FROM parties WHERE syncState = 'REJECTED') + " +
+            "(SELECT COUNT(*) FROM products WHERE syncState = 'REJECTED') + " +
+            "(SELECT COUNT(*) FROM transactions WHERE syncState = 'REJECTED')) AS rejected",
     )
     fun observePending(): Flow<PendingCounts>
 
     @Query(
         "SELECT (SELECT COUNT(*) FROM parties WHERE syncState = 'PENDING') AS parties, " +
             "(SELECT COUNT(*) FROM products WHERE syncState = 'PENDING') AS products, " +
-            "(SELECT COUNT(*) FROM transactions WHERE syncState = 'PENDING') AS transactions",
+            "(SELECT COUNT(*) FROM transactions WHERE syncState = 'PENDING') AS transactions, " +
+            "((SELECT COUNT(*) FROM parties WHERE syncState = 'REJECTED') + " +
+            "(SELECT COUNT(*) FROM products WHERE syncState = 'REJECTED') + " +
+            "(SELECT COUNT(*) FROM transactions WHERE syncState = 'REJECTED')) AS rejected",
     )
     suspend fun pendingCounts(): PendingCounts
+
+    @Query("UPDATE parties SET syncState = 'PENDING' WHERE syncState = 'REJECTED'")
+    suspend fun requeueRejectedParties()
+
+    @Query("UPDATE products SET syncState = 'PENDING' WHERE syncState = 'REJECTED'")
+    suspend fun requeueRejectedProducts()
+
+    @Query("UPDATE transactions SET syncState = 'PENDING' WHERE syncState = 'REJECTED'")
+    suspend fun requeueRejectedTx()
+
+    @Transaction
+    suspend fun requeueRejected() {
+        requeueRejectedParties(); requeueRejectedProducts(); requeueRejectedTx()
+    }
 
     @Query("UPDATE parties SET syncState = 'PENDING'")
     suspend fun markAllPartiesPending()

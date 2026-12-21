@@ -7,7 +7,9 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.os.Build
+import androidx.core.app.LocaleManagerCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -40,7 +42,16 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
 object Notifications {
     const val CHANNEL_REMINDERS = "reminders"
 
-    fun createChannels(context: Context) {
+    /** Below Android 13 the in-app language only applies to activities, so workers must ask for it. */
+    private fun localized(context: Context): Context {
+        val locales = LocaleManagerCompat.getApplicationLocales(context)
+        if (locales.isEmpty) return context
+        val config = Configuration(context.resources.configuration).apply { setLocale(locales[0]) }
+        return context.createConfigurationContext(config)
+    }
+
+    fun createChannels(app: Context) {
+        val context = localized(app)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val nm = context.getSystemService(NotificationManager::class.java)
             nm.createNotificationChannel(
@@ -58,8 +69,9 @@ object Notifications {
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
             PackageManager.PERMISSION_GRANTED
 
-    fun showDueReminder(context: Context, count: Int, total: Long) {
-        if (!canNotify(context)) return
+    fun showDueReminder(app: Context, count: Int, total: Long) {
+        if (!canNotify(app)) return
+        val context = localized(app)
         val bengali = context.resources.configuration.locales[0].language == "bn"
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP

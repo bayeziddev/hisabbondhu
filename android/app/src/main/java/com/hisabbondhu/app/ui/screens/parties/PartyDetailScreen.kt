@@ -267,7 +267,13 @@ fun PartyDetailScreen(nav: NavHostController) {
     if (confirmDelete) {
         ConfirmDialog(
             title = stringResource(R.string.delete_party_title),
-            message = stringResource(R.string.delete_party_message),
+            message = (
+                if (p.receivablePaisa != 0L) {
+                    stringResource(R.string.delete_party_balance_warning, label, money(kotlin.math.abs(p.receivablePaisa))) + "\n\n"
+                } else {
+                    ""
+                }
+                ) + stringResource(R.string.delete_party_message),
             confirmLabel = stringResource(R.string.delete),
             destructive = true,
             onConfirm = { confirmDelete = false; vm.delete { nav.popBackStack() } },

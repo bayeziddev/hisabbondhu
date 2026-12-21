@@ -1,5 +1,41 @@
 # Release details (Play Console → Create release)
 
+# 1.1.0 (next update)
+
+**Order:** merge to `main` first and wait for the Backend workflow to finish (migrations 0004–0005), then roll out the app.
+
+## Release name (≤ 50, not shown to users)
+```
+1.1.0 – Multi-product sale, receipt, fixes
+```
+(Tag the commit `v1.1.0` so the AAB's versionName is `1.1.0`.)
+
+## Release notes — paste exactly (each language ≤ 500 characters)
+```
+<bn-BD>
+নতুন আপডেট ১.১.০
+• এক বিক্রিতে একাধিক পণ্য লিখুন
+• কাস্টমারকে রসিদ (ক্যাশ মেমো) PDF পাঠান
+• দুর্বল ইন্টারনেটে নিজে থেকে লগআউট হওয়ার সমস্যা ঠিক হয়েছে
+• ব্যাকআপ আরও নির্ভরযোগ্য
+• বাকির রিমাইন্ডার এখন সকালে আসে
+• আরও ছোট ছোট সমস্যার সমাধান
+</bn-BD>
+<en-US>
+Update 1.1.0
+• Add several products to one sale
+• Send customers a receipt (cash memo) as PDF
+• Fixed being signed out on weak internet
+• More reliable backup
+• Due reminders now arrive in the morning
+• Other small fixes
+</en-US>
+```
+
+---
+
+# 1.0.0 (live)
+
 ## Release name (≤ 50, not shown to users)
 ```
 1.0.0 – First release
