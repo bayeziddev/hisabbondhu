@@ -106,6 +106,29 @@ class LedgerDatabaseTest {
         assertEquals(listOf(tx.id), db.dao().pendingTx(10).map { it.id })
     }
 
+    @Test fun personalMonthCountsCreditOnceAndCancellingTakesItBack() = runBlocking {
+        val shop = ledger.saveParty(null, PartyType.SUPPLIER, "Corner shop", null, null, null, 0)
+        val friend = ledger.saveParty(null, PartyType.CUSTOMER, "Friend", null, null, null, -20_000) // we owe
+        ledger.addTransaction(TxDraft(TxType.CASH_IN, totalPaisa = 500_000, paidPaisa = 500_000, category = "salary"))
+        val school = ledger.addTransaction(TxDraft(TxType.EXPENSE, totalPaisa = 80_000, paidPaisa = 80_000, category = "education", member = "daughter"))
+        ledger.addTransaction(TxDraft(TxType.PURCHASE, shop, totalPaisa = 30_000, paidPaisa = 10_000, category = "bazar"))
+        ledger.addTransaction(TxDraft(TxType.PAYMENT_OUT, shop, totalPaisa = 5_000, paidPaisa = 5_000))
+        ledger.addTransaction(TxDraft(TxType.PAYMENT_OUT, friend, totalPaisa = 50_000, paidPaisa = 50_000))
+
+        val month = ledger.summary(0, Long.MAX_VALUE).first()
+        assertEquals(500_000L to 110_000L, month.income to month.spent) // paying the shop or lending is not spending
+        val spending = ledger.spending(0, Long.MAX_VALUE).first()
+        assertEquals(mapOf("education" to 80_000L, "bazar" to 30_000L), spending.associate { it.category to it.amount })
+        assertEquals("daughter", spending.single { it.category == "education" }.member)
+        assertEquals(listOf("salary" to 500_000L), ledger.incomeByCategory(0, Long.MAX_VALUE).first().map { it.category to it.amount })
+        assertEquals(-15_000L, ledger.partyWithBalance(shop)!!.receivablePaisa)
+        assertEquals(30_000L, ledger.partyWithBalance(friend)!!.receivablePaisa)
+
+        ledger.reverseTransaction(school.id)
+        assertEquals(listOf<String?>("bazar"), ledger.spending(0, Long.MAX_VALUE).first().map { it.category })
+        assertEquals(30_000L, ledger.summary(0, Long.MAX_VALUE).first().spent)
+    }
+
     @Test fun version1DatabaseKeepsItsDataAfterTheUpdate() = runBlocking {
         val name = "upgrade-test.db"
         val file = context.getDatabasePath(name).apply { parentFile!!.mkdirs() }
@@ -126,12 +149,12 @@ class LedgerDatabaseTest {
             )
             old.version = 1
         }
-        // Room compares the migrated tables with version 2 and throws if anything differs.
-        val upgraded = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(AppDatabase.MIGRATION_1_2).build()
+        // Room compares the migrated tables with the current version and throws if anything differs.
+        val upgraded = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(*AppDatabase.MIGRATIONS).build()
         try {
             val tx = upgraded.dao().allTx().single()
             assertEquals("t1" to 500L, tx.id to tx.totalPaisa)
-            assertEquals(null, tx.memoId)
+            assertEquals(null to null, tx.memoId to tx.member)
         } finally {
             upgraded.close()
         }

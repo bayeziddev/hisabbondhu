@@ -1,6 +1,42 @@
 # Release details (Play Console → Create release)
 
-# 1.1.0 (next update)
+# 1.2.0 (next update)
+
+Contains everything in 1.1.0 below (1.1.0 was not published).
+
+**Order:** merge to `main` first and wait for the Backend workflow to finish (migration 0006), then roll out the app.
+
+## Release name (≤ 50, not shown to users)
+```
+1.2.0 – Personal & family accounts
+```
+(Tag the commit `v1.2.0` so the AAB's versionName is `1.2.0`.)
+
+## Release notes — paste exactly (each language ≤ 500 characters)
+```
+<bn-BD>
+নতুন আপডেট ১.২.০
+• নতুন: ব্যক্তিগত ও পরিবারের খাতা — আয়, খরচ, কার জন্য খরচ
+• কোন দোকানে কত বাকি আর ধার দেওয়া-নেওয়ার হিসাব
+• নিজের খাত যোগ করুন, মাসের রিপোর্ট ও PDF দেখুন
+• দোকান: এক বিক্রিতে একাধিক পণ্য, কাস্টমারকে PDF রসিদ
+• দুর্বল ইন্টারনেটে নিজে থেকে লগআউট হওয়া ঠিক হয়েছে
+• ব্যাকআপ আরও নির্ভরযোগ্য
+</bn-BD>
+<en-US>
+Update 1.2.0
+• New: personal and family accounts – income, spending and who it was for
+• Track what you owe each shop, and money lent or borrowed
+• Add your own categories; monthly report with PDF
+• Shops: several products in one sale, PDF receipts
+• Fixed being signed out on weak internet
+• More reliable backup
+</en-US>
+```
+
+---
+
+# 1.1.0 (not published; included in 1.2.0)
 
 **Order:** merge to `main` first and wait for the Backend workflow to finish (migrations 0004–0005), then roll out the app.
 

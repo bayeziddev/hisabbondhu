@@ -81,6 +81,8 @@ data class TxEntity(
     val syncState: SyncState = SyncState.PENDING,
     /** Shared by the products sold (or bought) together; null = a single entry. */
     val memoId: String? = null,
+    /** Personal books: who it was for — a key from FAMILY_MEMBERS or a name the user added. */
+    val member: String? = null,
 ) {
     val duePaisa: Long get() = totalPaisa - paidPaisa
 }
@@ -118,13 +120,18 @@ data class PeriodSummary(
     val costOfReturns: Long,
     val paymentsIn: Long,
     val paymentsOut: Long,
+    /** Money added that is not a sale or a payment: the income of a personal book. */
+    val income: Long,
     val txCount: Int,
 ) {
     val netSales: Long get() = sales - salesReturns
     val estimatedProfit: Long get() = netSales - (costOfSales - costOfReturns) - expenses
 
+    /** Personal books: everything used up, also what was bought on credit. Paying a shop later is not spending again. */
+    val spent: Long get() = expenses + purchases
+
     companion object {
-        val EMPTY = PeriodSummary(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+        val EMPTY = PeriodSummary(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
     }
 }
 
@@ -133,6 +140,9 @@ data class DueTotals(val receivable: Long, val payable: Long)
 data class MethodTotal(val method: com.hisabbondhu.app.domain.PayMethod, val amount: Long)
 
 data class ExpenseCategoryTotal(val category: String?, val amount: Long)
+
+/** One group of a personal month: what for, and for whom. */
+data class SpendTotal(val category: String?, val member: String?, val amount: Long)
 
 /** [rejected] rows were refused by the server: they exist only on this phone until a later sync succeeds. */
 data class PendingCounts(val parties: Int, val products: Int, val transactions: Int, val rejected: Int = 0) {

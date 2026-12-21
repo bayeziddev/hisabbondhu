@@ -20,20 +20,28 @@ import com.hisabbondhu.app.MainActivity
 import com.hisabbondhu.app.R
 import com.hisabbondhu.app.core.Dates
 import com.hisabbondhu.app.core.Money
+import com.hisabbondhu.app.domain.BookKind
+import com.hisabbondhu.app.domain.PartyType
 import kotlinx.coroutines.flow.first
 
-/** Once a day: notify the shop owner about customers whose collection date has arrived. */
+/** Once a day: customers whose collection date has arrived; in a personal book, anyone whose return date has. */
 class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val container = (applicationContext as HisabApp).container
         if (!container.settings.remindersEnabled.first()) return Result.success()
         val endOfToday = Dates.startOfToday() + 24L * 60 * 60 * 1000
-        val due = container.db.dao().dueReminders(endOfToday).filter { it.receivablePaisa > 0 }
+        val kind = BookKind.of(container.settings.currentBusiness()?.kind)
+        val due = container.db.dao().dueReminders(endOfToday).let { list ->
+            if (kind == BookKind.PERSONAL) list.filter { it.receivablePaisa != 0L }
+            else list.filter { it.party.type == PartyType.CUSTOMER && it.receivablePaisa > 0 }
+        }
         if (due.isEmpty()) return Result.success()
         Notifications.showDueReminder(
             applicationContext,
             count = due.size,
-            total = due.sumOf { it.receivablePaisa },
+            receivable = due.sumOf { maxOf(it.receivablePaisa, 0) },
+            payable = due.sumOf { maxOf(-it.receivablePaisa, 0) },
+            kind = kind,
         )
         return Result.success()
     }
@@ -69,7 +77,7 @@ object Notifications {
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
             PackageManager.PERMISSION_GRANTED
 
-    fun showDueReminder(app: Context, count: Int, total: Long) {
+    fun showDueReminder(app: Context, count: Int, receivable: Long, payable: Long = 0, kind: BookKind = BookKind.SHOP) {
         if (!canNotify(app)) return
         val context = localized(app)
         val bengali = context.resources.configuration.locales[0].language == "bn"
@@ -79,11 +87,15 @@ object Notifications {
         val pending = PendingIntent.getActivity(
             context, 1, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
+        val personal = kind == BookKind.PERSONAL
         val countText = if (bengali) Money.toBengaliDigits(count.toString()) else count.toString()
         val notification = NotificationCompat.Builder(context, CHANNEL_REMINDERS)
             .setSmallIcon(R.drawable.ic_stat_notify)
-            .setContentTitle(context.getString(R.string.notif_due_title, countText))
-            .setContentText(context.getString(R.string.notif_due_text, Money.format(total, bengali)))
+            .setContentTitle(context.getString(if (personal) R.string.notif_personal_title else R.string.notif_due_title, countText))
+            .setContentText(
+                if (personal) context.getString(R.string.notif_personal_text, Money.format(receivable, bengali), Money.format(payable, bengali))
+                else context.getString(R.string.notif_due_text, Money.format(receivable, bengali)),
+            )
             .setContentIntent(pending)
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)

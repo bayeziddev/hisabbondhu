@@ -9,12 +9,14 @@ import com.hisabbondhu.app.data.remote.dto.PartyDto
 import com.hisabbondhu.app.data.remote.dto.ProductDto
 import com.hisabbondhu.app.data.remote.dto.TxDto
 import com.hisabbondhu.app.data.repo.toDto
+import com.hisabbondhu.app.ui.categoryText
+import com.hisabbondhu.app.ui.memberText
+import java.io.File
+import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import java.io.File
-import java.time.format.DateTimeFormatter
 
 @Serializable
 data class BackupFile(
@@ -42,7 +44,7 @@ object Exporter {
                 w.write("﻿") // BOM so Excel shows Bangla correctly
                 w.write(
                     "date,type,party,product,quantity,rate_tk,discount_tk,total_tk,paid_tk,due_tk," +
-                        "method,category,note,is_reversal,id\n",
+                        "method,category,note,is_reversal,id,member\n",
                 )
                 rows.forEach { r ->
                     val t = r.tx
@@ -58,10 +60,11 @@ object Exporter {
                         tk(t.paidPaisa),
                         tk(t.totalPaisa - t.paidPaisa),
                         t.method.name,
-                        t.category.orEmpty(),
+                        t.category?.let { categoryText(context, it) }.orEmpty(),
                         t.note.orEmpty(),
                         if (t.reversalOf != null) "yes" else "",
                         t.id,
+                        t.member?.let { memberText(context, it) }.orEmpty(),
                     )
                     w.write(cols.joinToString(",") { csv(it) })
                     w.write("\n")

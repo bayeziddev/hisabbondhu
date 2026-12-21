@@ -2,14 +2,17 @@ package com.hisabbondhu.app.data.prefs
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.hisabbondhu.app.core.Dates
 import com.hisabbondhu.app.core.newId
 import com.hisabbondhu.app.data.remote.TokenStore
+import com.hisabbondhu.app.domain.BookKind
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -26,6 +29,10 @@ data class BusinessProfile(
     val type: String,
     val openingCashPaisa: Long,
     val updatedAt: Long,
+    /** [BookKind.key]: shop, personal or mess. */
+    val kind: String = BookKind.SHOP.key,
+    /** [com.hisabbondhu.app.domain.BookConfig] as JSON; null = nothing changed yet. */
+    val config: String? = null,
 )
 
 data class AuthState(
@@ -62,6 +69,8 @@ class SettingsStore(private val context: Context) : TokenStore {
         val bizAddress = stringPreferencesKey("biz_address")
         val bizType = stringPreferencesKey("biz_type")
         val bizOpeningCash = longPreferencesKey("biz_opening_cash")
+        val bizKind = stringPreferencesKey("biz_kind")
+        val bizConfig = stringPreferencesKey("biz_config")
         val bizUpdatedAt = longPreferencesKey("biz_updated_at")
         val bizDirty = booleanPreferencesKey("biz_dirty")
         val bizLinked = booleanPreferencesKey("biz_linked")
@@ -94,9 +103,11 @@ class SettingsStore(private val context: Context) : TokenStore {
     val onboardingDone: Flow<Boolean> = data.map { it[K.onboardingDone] ?: false }.distinctUntilChanged()
     val languageChosen: Flow<Boolean> = data.map { it[K.languageChosen] ?: false }.distinctUntilChanged()
 
-    val business: Flow<BusinessProfile?> = data.map { p ->
-        val id = p[K.bizId] ?: return@map null
-        BusinessProfile(
+    val business: Flow<BusinessProfile?> = data.map(::readBusiness).distinctUntilChanged()
+
+    private fun readBusiness(p: Preferences): BusinessProfile? {
+        val id = p[K.bizId] ?: return null
+        return BusinessProfile(
             id = id,
             name = p[K.bizName].orEmpty(),
             ownerName = p[K.bizOwner].orEmpty(),
@@ -105,8 +116,10 @@ class SettingsStore(private val context: Context) : TokenStore {
             type = p[K.bizType] ?: "general_store",
             openingCashPaisa = p[K.bizOpeningCash] ?: 0L,
             updatedAt = p[K.bizUpdatedAt] ?: 0L,
+            kind = p[K.bizKind] ?: BookKind.SHOP.key,
+            config = p[K.bizConfig],
         )
-    }.distinctUntilChanged()
+    }
 
     val auth: Flow<AuthState> = data.map { p ->
         AuthState(
@@ -145,17 +158,30 @@ class SettingsStore(private val context: Context) : TokenStore {
     suspend fun currentBusiness(): BusinessProfile? = business.first()
 
     suspend fun saveBusiness(profile: BusinessProfile, dirty: Boolean) {
-        context.dataStore.edit {
-            it[K.bizId] = profile.id
-            it[K.bizName] = profile.name
-            it[K.bizOwner] = profile.ownerName
-            it[K.bizPhone] = profile.phone
-            it[K.bizAddress] = profile.address
-            it[K.bizType] = profile.type
-            it[K.bizOpeningCash] = profile.openingCashPaisa
-            it[K.bizUpdatedAt] = profile.updatedAt
-            it[K.bizDirty] = dirty
+        context.dataStore.edit { it.writeBusiness(profile, dirty) }
+    }
+
+    /** Changes the profile in one step (two quick changes cannot overwrite each other). [change] returns null to keep it. */
+    suspend fun updateBusiness(change: (BusinessProfile) -> BusinessProfile?) {
+        context.dataStore.edit { p ->
+            val old = readBusiness(p) ?: return@edit
+            val new = change(old) ?: return@edit
+            p.writeBusiness(new.copy(updatedAt = maxOf(Dates.now(), old.updatedAt + 1)), dirty = true)
         }
+    }
+
+    private fun MutablePreferences.writeBusiness(profile: BusinessProfile, dirty: Boolean) {
+        this[K.bizId] = profile.id
+        this[K.bizName] = profile.name
+        this[K.bizOwner] = profile.ownerName
+        this[K.bizPhone] = profile.phone
+        this[K.bizAddress] = profile.address
+        this[K.bizType] = profile.type
+        this[K.bizOpeningCash] = profile.openingCashPaisa
+        this[K.bizKind] = profile.kind
+        if (profile.config == null) remove(K.bizConfig) else this[K.bizConfig] = profile.config
+        this[K.bizUpdatedAt] = profile.updatedAt
+        this[K.bizDirty] = dirty
     }
 
     suspend fun isBusinessDirty(): Boolean = data.first()[K.bizDirty] ?: false

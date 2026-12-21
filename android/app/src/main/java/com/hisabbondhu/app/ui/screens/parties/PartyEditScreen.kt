@@ -25,6 +25,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -45,9 +48,11 @@ import com.hisabbondhu.app.R
 import com.hisabbondhu.app.core.Limits
 import com.hisabbondhu.app.core.Money
 import com.hisabbondhu.app.domain.PartyType
+import com.hisabbondhu.app.ui.LocalBook
 import com.hisabbondhu.app.ui.appContainer
 import com.hisabbondhu.app.ui.components.AmountField
 import com.hisabbondhu.app.ui.components.AppTopBar
+import com.hisabbondhu.app.ui.words
 import kotlinx.coroutines.launch
 
 /** ACTION_PICK on phone numbers: grants one-time access to the chosen contact, no READ_CONTACTS needed. */
@@ -72,6 +77,9 @@ fun PartyEditScreen(nav: NavHostController) {
     var phone by rememberSaveable { mutableStateOf("") }
     var address by rememberSaveable { mutableStateOf("") }
     var opening by rememberSaveable { mutableStateOf("") }
+    // A person in a personal book can owe us or be owed.
+    val person = LocalBook.current.personal && type == PartyType.CUSTOMER
+    var iOwe by rememberSaveable { mutableStateOf(false) }
     var note by rememberSaveable { mutableStateOf("") }
     var loaded by rememberSaveable { mutableStateOf(false) }
     var nameError by remember { mutableStateOf(false) }
@@ -81,7 +89,8 @@ fun PartyEditScreen(nav: NavHostController) {
         if (id != null && !loaded) {
             container.ledger.getParty(id)?.let {
                 name = it.name; phone = it.phone.orEmpty(); address = it.address.orEmpty()
-                opening = Money.toInput(it.openingBalancePaisa); note = it.note.orEmpty()
+                iOwe = person && it.openingBalancePaisa < 0
+                opening = Money.toInput(if (iOwe) -it.openingBalancePaisa else it.openingBalancePaisa); note = it.note.orEmpty()
             }
         }
         loaded = true
@@ -107,8 +116,7 @@ fun PartyEditScreen(nav: NavHostController) {
     val title = stringResource(
         when {
             id != null -> R.string.edit
-            isCustomer -> R.string.add_customer
-            else -> R.string.add_supplier
+            else -> type.words().add
         },
     )
 
@@ -123,7 +131,7 @@ fun PartyEditScreen(nav: NavHostController) {
                     scope.launch {
                         container.ledger.saveParty(
                             id = id, type = type, name = name, phone = phone, address = address, note = note,
-                            openingBalancePaisa = Money.parseToPaisa(opening) ?: 0,
+                            openingBalancePaisa = (Money.parseToPaisa(opening) ?: 0) * (if (iOwe) -1 else 1),
                         )
                         nav.popBackStack()
                     }
@@ -161,10 +169,23 @@ fun PartyEditScreen(nav: NavHostController) {
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(8.dp))
+            if (person) {
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    SegmentedButton(!iOwe, { iOwe = false }, SegmentedButtonDefaults.itemShape(0, 2)) { Text(stringResource(R.string.opening_they_owe)) }
+                    SegmentedButton(iOwe, { iOwe = true }, SegmentedButtonDefaults.itemShape(1, 2)) { Text(stringResource(R.string.opening_i_owe)) }
+                }
+                Spacer(Modifier.height(8.dp))
+            }
             AmountField(
                 value = opening,
                 onValueChange = { opening = it },
-                label = stringResource(if (isCustomer) R.string.opening_due_customer else R.string.opening_due_supplier),
+                label = stringResource(
+                    when {
+                        person -> R.string.opening_person_label
+                        isCustomer -> R.string.opening_due_customer
+                        else -> R.string.opening_due_supplier
+                    },
+                ),
                 supportingText = stringResource(R.string.opening_due_help),
             )
             Spacer(Modifier.height(4.dp))

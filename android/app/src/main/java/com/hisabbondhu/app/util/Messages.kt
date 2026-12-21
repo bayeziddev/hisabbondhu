@@ -5,6 +5,7 @@ import com.hisabbondhu.app.R
 import com.hisabbondhu.app.core.Dates
 import com.hisabbondhu.app.core.Money
 import com.hisabbondhu.app.data.local.TxRow
+import com.hisabbondhu.app.domain.BookKind
 import com.hisabbondhu.app.domain.PartyType
 import com.hisabbondhu.app.domain.TxType
 
@@ -18,6 +19,7 @@ object Messages {
         partyType: PartyType?,
         balanceAfter: Long?,
         businessName: String,
+        kind: BookKind = BookKind.SHOP,
     ): String {
         val b = bn(context)
         val tx = row.tx
@@ -34,15 +36,19 @@ object Messages {
                 context.getString(R.string.msg_return, name, date, m(tx.totalPaisa))
             else -> context.getString(R.string.msg_generic, name, date, m(tx.totalPaisa))
         }
-        val balance = balanceAfter?.let { balanceLine(context, partyType, it) }.orEmpty()
+        val balance = balanceAfter?.let { balanceLine(context, partyType, it, kind) }.orEmpty()
         return listOf(main, balance, "— $shop").filter { it.isNotBlank() }.joinToString("\n")
     }
 
-    fun statement(context: Context, name: String, partyType: PartyType, balance: Long, businessName: String): String {
+    fun statement(context: Context, name: String, partyType: PartyType, balance: Long, businessName: String, kind: BookKind = BookKind.SHOP): String {
         val b = bn(context)
         val shop = businessName.ifBlank { context.getString(R.string.app_name) }
         val date = Dates.formatDate(Dates.now(), b)
         val line = when {
+            balance > 0 && kind == BookKind.PERSONAL ->
+                context.getString(R.string.msg_reminder_lend, name, date, Money.format(balance, b))
+            balance < 0 && kind == BookKind.PERSONAL ->
+                context.getString(R.string.msg_statement_owe, name, date, Money.format(-balance, b))
             balance > 0 && partyType == PartyType.CUSTOMER ->
                 context.getString(R.string.msg_reminder_due, name, date, Money.format(balance, b))
             balance < 0 && partyType == PartyType.SUPPLIER ->
@@ -53,9 +59,11 @@ object Messages {
         return "$line\n— $shop"
     }
 
-    private fun balanceLine(context: Context, type: PartyType?, receivable: Long): String {
+    private fun balanceLine(context: Context, type: PartyType?, receivable: Long, kind: BookKind): String {
         val b = bn(context)
         return when {
+            receivable > 0 && kind == BookKind.PERSONAL -> context.getString(R.string.msg_balance_they_owe, Money.format(receivable, b))
+            receivable < 0 && kind == BookKind.PERSONAL -> context.getString(R.string.msg_balance_i_owe, Money.format(-receivable, b))
             receivable > 0 -> context.getString(R.string.msg_balance_due, Money.format(receivable, b))
             receivable < 0 && type == PartyType.SUPPLIER ->
                 context.getString(R.string.msg_balance_payable, Money.format(-receivable, b))

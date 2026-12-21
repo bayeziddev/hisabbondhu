@@ -29,6 +29,8 @@ data class TxDraft(
     val category: String? = null,
     val note: String? = null,
     val occurredAt: Long = Dates.now(),
+    /** Personal books: who it was for. */
+    val member: String? = null,
 )
 
 /** Validation failure with a machine-readable reason that the UI maps to a Bangla message. */
@@ -71,6 +73,9 @@ class LedgerRepository(
     fun methodTotals(from: Long, to: Long) = dao.observeMethodTotals(from, to)
     fun balanceByMethod() = dao.observeBalanceByMethod()
     fun expenseByCategory(from: Long, to: Long) = dao.observeExpenseByCategory(from, to)
+    fun spending(from: Long, to: Long) = dao.observeSpending(from, to)
+    fun incomeByCategory(from: Long, to: Long) = dao.observeIncomeByCategory(from, to)
+    suspend fun hasEntries(): Boolean = dao.entryCount() > 0
     fun dueTotals() = dao.observeDueTotals()
     fun lowStockCount() = dao.observeLowStockCount()
     fun stockValue() = dao.observeStockValue()
@@ -216,6 +221,7 @@ class LedgerRepository(
                 deviceId = deviceId,
                 reversalOf = null,
                 memoId = memoId,
+                member = draft.member,
             )
         }
         dao.insertAllTx(rows)

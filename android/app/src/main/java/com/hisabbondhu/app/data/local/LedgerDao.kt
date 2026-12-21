@@ -65,6 +65,7 @@ object LedgerSql {
         "COALESCE(SUM(CASE WHEN t.type = 'SALE_RETURN' THEN t.qtyMilli * t.unitCostPaisa / 1000 ELSE 0 END), 0) AS costOfReturns, " +
         "COALESCE(SUM(CASE WHEN t.type = 'PAYMENT_IN' THEN t.paidPaisa ELSE 0 END), 0) AS paymentsIn, " +
         "COALESCE(SUM(CASE WHEN t.type = 'PAYMENT_OUT' THEN t.paidPaisa ELSE 0 END), 0) AS paymentsOut, " +
+        "COALESCE(SUM(CASE WHEN t.type = 'CASH_IN' THEN t.totalPaisa ELSE 0 END), 0) AS income, " +
         "COUNT(DISTINCT CASE WHEN t.reversalOf IS NULL THEN COALESCE(t.memoId, t.id) END) AS txCount " +
         "FROM transactions t WHERE t.occurredAt >= :from AND t.occurredAt < :to"
 }
@@ -105,7 +106,7 @@ interface LedgerDao {
     fun observeDueTotals(): Flow<DueTotals>
 
     @Query(
-        "${LedgerSql.PARTY_SELECT} WHERE p.deleted = 0 AND p.type = 'CUSTOMER' " +
+        "${LedgerSql.PARTY_SELECT} WHERE p.deleted = 0 " +
             "AND p.reminderAt IS NOT NULL AND p.reminderAt < :before",
     )
     suspend fun dueReminders(before: Long): List<PartyWithBalance>
@@ -219,6 +220,21 @@ interface LedgerDao {
             "GROUP BY t.category ORDER BY amount DESC",
     )
     fun observeExpenseByCategory(from: Long, to: Long): Flow<List<ExpenseCategoryTotal>>
+
+    /** Personal books: expenses and what was bought on credit. */
+    @Query(
+        "SELECT t.category AS category, t.member AS member, SUM(t.totalPaisa) AS amount FROM transactions t " +
+            "WHERE t.type IN ('EXPENSE', 'PURCHASE') AND t.occurredAt >= :from AND t.occurredAt < :to " +
+            "GROUP BY t.category, t.member HAVING SUM(t.totalPaisa) != 0",
+    )
+    fun observeSpending(from: Long, to: Long): Flow<List<SpendTotal>>
+
+    @Query(
+        "SELECT t.category AS category, SUM(t.totalPaisa) AS amount FROM transactions t " +
+            "WHERE t.type = 'CASH_IN' AND t.occurredAt >= :from AND t.occurredAt < :to " +
+            "GROUP BY t.category HAVING SUM(t.totalPaisa) != 0 ORDER BY amount DESC",
+    )
+    fun observeIncomeByCategory(from: Long, to: Long): Flow<List<ExpenseCategoryTotal>>
 
     // ---------------- Sync bookkeeping ----------------
     @Query("SELECT * FROM parties WHERE syncState = 'PENDING' ORDER BY updatedAt LIMIT :limit")

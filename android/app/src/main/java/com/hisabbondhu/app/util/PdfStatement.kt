@@ -14,12 +14,13 @@ import com.hisabbondhu.app.core.Dates
 import com.hisabbondhu.app.core.Money
 import com.hisabbondhu.app.data.local.PartyWithBalance
 import com.hisabbondhu.app.data.local.TxRow
+import com.hisabbondhu.app.domain.BookKind
 import com.hisabbondhu.app.domain.Ledger
 import com.hisabbondhu.app.domain.PartyType
 import com.hisabbondhu.app.ui.labelRes
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
 
 /** Generates an A4 customer/supplier statement PDF using only the Android SDK (works offline). */
 object PdfStatement {
@@ -33,6 +34,7 @@ object PdfStatement {
         rows: List<TxRow>,
         businessName: String,
         businessPhone: String,
+        kind: BookKind = BookKind.SHOP,
     ): File = withContext(Dispatchers.IO) {
         val bn = context.resources.configuration.locales[0].language == "bn"
         val regular = ResourcesCompat.getFont(context, R.font.hind_siliguri_regular) ?: Typeface.DEFAULT
@@ -103,7 +105,7 @@ object PdfStatement {
             val delta = Ledger.receivableDelta(t.type, t.totalPaisa, t.paidPaisa)
             running += delta
             val details = buildString {
-                append(context.getString(t.type.labelRes()))
+                append(context.getString(t.type.labelRes(kind)))
                 r.productName?.let { append(" • ").append(it) }
                 t.note?.let { append(" • ").append(it) }
             }

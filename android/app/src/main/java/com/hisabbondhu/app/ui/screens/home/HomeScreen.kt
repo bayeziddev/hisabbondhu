@@ -218,7 +218,7 @@ private fun HeroCard(cash: Long, receivable: Long, payable: Long, onDues: () -> 
 }
 
 @Composable
-private fun HeroStat(label: String, value: String, modifier: Modifier) {
+internal fun HeroStat(label: String, value: String, modifier: Modifier) {
     Column(modifier) {
         Text(label, color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.labelMedium)
         Text(value, color = Color.White, style = MaterialTheme.typography.titleLarge)
@@ -226,7 +226,7 @@ private fun HeroStat(label: String, value: String, modifier: Modifier) {
 }
 
 @Composable
-private fun OfflineBanner() {
+internal fun OfflineBanner() {
     Surface(
         color = MaterialTheme.colorScheme.tertiaryContainer,
         contentColor = MaterialTheme.colorScheme.onTertiaryContainer,

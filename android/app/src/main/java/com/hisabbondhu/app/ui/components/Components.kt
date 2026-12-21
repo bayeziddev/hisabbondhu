@@ -60,6 +60,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hisabbondhu.app.R
@@ -116,6 +117,7 @@ fun SectionCard(
     contentPadding: PaddingValues = PaddingValues(16.dp),
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val edgeToEdge = contentPadding.calculateLeftPadding(LayoutDirection.Ltr) == 0.dp
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
@@ -125,7 +127,8 @@ fun SectionCard(
         Column(Modifier.padding(contentPadding)) {
             if (title != null || action != null) {
                 Row(
-                    Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                    // Lists of rows run edge to edge; their title must not.
+                    Modifier.fillMaxWidth().padding(horizontal = if (edgeToEdge) 16.dp else 0.dp).padding(top = if (edgeToEdge) 8.dp else 0.dp, bottom = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (title != null) {

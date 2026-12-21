@@ -17,6 +17,7 @@ import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Undo
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -40,19 +41,21 @@ import com.hisabbondhu.app.data.repo.LedgerValidationException
 import com.hisabbondhu.app.domain.Memo
 import com.hisabbondhu.app.domain.SyncState
 import com.hisabbondhu.app.domain.TxType
+import com.hisabbondhu.app.ui.LocalBook
 import com.hisabbondhu.app.ui.appContainer
+import com.hisabbondhu.app.ui.categoryLabel
 import com.hisabbondhu.app.ui.color
 import com.hisabbondhu.app.ui.components.AppTopBar
 import com.hisabbondhu.app.ui.components.ConfirmDialog
 import com.hisabbondhu.app.ui.components.EmptyState
 import com.hisabbondhu.app.ui.components.IconBadge
 import com.hisabbondhu.app.ui.components.LabelValue
-import androidx.compose.material3.HorizontalDivider
 import com.hisabbondhu.app.ui.components.SectionCard
 import com.hisabbondhu.app.ui.dateTime
-import com.hisabbondhu.app.ui.expenseCategoryRes
 import com.hisabbondhu.app.ui.icon
+import com.hisabbondhu.app.ui.label
 import com.hisabbondhu.app.ui.labelRes
+import com.hisabbondhu.app.ui.memberLabel
 import com.hisabbondhu.app.ui.money
 import com.hisabbondhu.app.ui.nav.Routes
 import com.hisabbondhu.app.ui.num
@@ -73,6 +76,7 @@ fun TxDetailScreen(nav: NavHostController) {
     val id = remember { nav.currentBackStackEntry?.arguments?.getString("id").orEmpty() }
     val rows by remember(id) { container.ledger.entry(id) }.collectAsStateWithLifecycle(initialValue = emptyList())
     val isMemo = rows.size > 1
+    val book = LocalBook.current
     var confirmReverse by remember { mutableStateOf(false) }
     val mc = LocalMoneyColors.current
 
@@ -89,7 +93,7 @@ fun TxDetailScreen(nav: NavHostController) {
                     IconBadge(t.type.icon(), t.type.color(), 48.dp, 26.dp)
                     Spacer(Modifier.width(12.dp))
                     Column {
-                        Text(stringResource(t.type.labelRes()), style = MaterialTheme.typography.titleMedium)
+                        Text(t.type.label(), style = MaterialTheme.typography.titleMedium)
                         Text(dateTime(t.occurredAt), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -98,7 +102,7 @@ fun TxDetailScreen(nav: NavHostController) {
                     Tag(stringResource(R.string.cancelled), MaterialTheme.colorScheme.error)
                     Spacer(Modifier.height(8.dp))
                 }
-                r.partyName?.let { LabelValue(stringResource(R.string.party), it) }
+                r.partyName?.let { LabelValue(stringResource(if (book.personal) R.string.party_personal else R.string.party), it) }
                 if (isMemo) {
                     rows.forEach { line ->
                         LabelValue(
@@ -125,7 +129,8 @@ fun TxDetailScreen(nav: NavHostController) {
                     if (t.totalPaisa - t.paidPaisa != 0L) LabelValue(stringResource(R.string.due), money(t.totalPaisa - t.paidPaisa), mc.negative)
                     LabelValue(stringResource(R.string.payment_method), stringResource(t.method.labelRes()))
                 }
-                if (t.type == TxType.EXPENSE) LabelValue(stringResource(R.string.category), stringResource(expenseCategoryRes(t.category)))
+                if (t.type == TxType.EXPENSE || t.category != null) LabelValue(stringResource(R.string.category), categoryLabel(t.category))
+                t.member?.let { LabelValue(stringResource(R.string.member_for), memberLabel(it)) }
                 t.note?.let { LabelValue(stringResource(R.string.note), it) }
                 LabelValue(
                     stringResource(R.string.sync_status),
@@ -140,19 +145,22 @@ fun TxDetailScreen(nav: NavHostController) {
             }
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(
-                    onClick = {
-                        scope.launch {
-                            val balance = t.partyId?.let { container.ledger.partyWithBalance(it) }
-                            val biz = container.settings.business.first()?.name.orEmpty()
-                            Share.text(context, Messages.forTransaction(context, r, balance?.party?.type, balance?.receivablePaisa, biz))
-                        }
-                    },
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Icon(Icons.Rounded.Share, null)
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.share))
+                // A personal expense has nobody to send a message to.
+                if (!book.personal || t.partyId != null) {
+                    OutlinedButton(
+                        onClick = {
+                            scope.launch {
+                                val balance = t.partyId?.let { container.ledger.partyWithBalance(it) }
+                                val biz = container.settings.business.first()?.name.orEmpty()
+                                Share.text(context, Messages.forTransaction(context, r, balance?.party?.type, balance?.receivablePaisa, biz, book.kind))
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(Icons.Rounded.Share, null)
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.share))
+                    }
                 }
                 if (!r.isReversed && t.reversalOf == null) {
                     OutlinedButton(onClick = { confirmReverse = true }, modifier = Modifier.weight(1f)) {

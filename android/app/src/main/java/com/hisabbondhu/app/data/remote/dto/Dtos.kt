@@ -74,6 +74,8 @@ data class BusinessDto(
     val address: String = "",
     @SerialName("business_type") val businessType: String = "general_store",
     @SerialName("opening_cash_paisa") val openingCashPaisa: Long = 0,
+    val kind: String? = null,
+    val config: String? = null,
     @SerialName("updated_at") val updatedAt: Long,
 )
 
@@ -131,6 +133,7 @@ data class TxDto(
     @SerialName("device_id") val deviceId: String,
     @SerialName("reversal_of") val reversalOf: String? = null,
     @SerialName("memo_id") val memoId: String? = null,
+    val member: String? = null,
 )
 
 @Serializable

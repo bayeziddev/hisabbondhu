@@ -29,8 +29,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -44,6 +44,7 @@ import com.hisabbondhu.app.AppContainer
 import com.hisabbondhu.app.R
 import com.hisabbondhu.app.data.local.PartyWithBalance
 import com.hisabbondhu.app.domain.PartyType
+import com.hisabbondhu.app.ui.LocalBook
 import com.hisabbondhu.app.ui.appViewModel
 import com.hisabbondhu.app.ui.components.AppTopBar
 import com.hisabbondhu.app.ui.components.EmptyState
@@ -55,6 +56,7 @@ import com.hisabbondhu.app.ui.money
 import com.hisabbondhu.app.ui.nav.Routes
 import com.hisabbondhu.app.ui.num
 import com.hisabbondhu.app.ui.theme.LocalMoneyColors
+import com.hisabbondhu.app.ui.words
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -70,13 +72,14 @@ data class PartiesUi(
     val query: String = "",
     val sort: PartySort = PartySort.DUE,
     val items: List<PartyWithBalance> = emptyList(),
-    val total: Long = 0,
+    val receivable: Long = 0,
+    val payable: Long = 0,
     val count: Int = 0,
     val loaded: Boolean = false,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class PartiesViewModel(c: AppContainer, state: SavedStateHandle) : ViewModel() {
+class PartiesViewModel(c: AppContainer, state: SavedStateHandle, personal: Boolean = false) : ViewModel() {
     val type = MutableStateFlow(state.get<String>("tab")?.let { PartyType.valueOf(it) } ?: PartyType.CUSTOMER)
     val query = MutableStateFlow("")
     val sort = MutableStateFlow(PartySort.DUE)
@@ -89,25 +92,30 @@ class PartiesViewModel(c: AppContainer, state: SavedStateHandle) : ViewModel() {
             it.party.name.lowercase().contains(needle) || (it.party.phone ?: "").contains(needle)
         }
         val sorted = when (s) {
-            PartySort.DUE -> filtered.sortedByDescending { if (t == PartyType.CUSTOMER) it.receivablePaisa else -it.receivablePaisa }
+            PartySort.DUE -> filtered.sortedByDescending {
+                when {
+                    personal -> kotlin.math.abs(it.receivablePaisa) // a person can owe us or be owed
+                    t == PartyType.CUSTOMER -> it.receivablePaisa
+                    else -> -it.receivablePaisa
+                }
+            }
             PartySort.RECENT -> filtered.sortedByDescending { it.lastTxAt ?: it.party.updatedAt }
             PartySort.NAME -> filtered.sortedBy { it.party.name.lowercase() }
         }
-        val total = if (t == PartyType.CUSTOMER) {
-            list.sumOf { maxOf(it.receivablePaisa, 0) }
-        } else {
-            list.sumOf { maxOf(-it.receivablePaisa, 0) }
-        }
-        PartiesUi(t, q, s, sorted, total, list.size, loaded = true)
+        val receivable = list.sumOf { maxOf(it.receivablePaisa, 0) }
+        val payable = list.sumOf { maxOf(-it.receivablePaisa, 0) }
+        PartiesUi(t, q, s, sorted, receivable, payable, list.size, loaded = true)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PartiesUi())
 }
 
 @Composable
 fun PartiesScreen(nav: NavHostController) {
-    val vm = appViewModel { c, s -> PartiesViewModel(c, s) }
+    val personal = LocalBook.current.personal
+    val vm = appViewModel { c, s -> PartiesViewModel(c, s, personal) }
     val ui by vm.ui.collectAsStateWithLifecycle()
     val mc = LocalMoneyColors.current
     val isCustomer = ui.type == PartyType.CUSTOMER
+    val words = ui.type.words()
 
     Scaffold(
         topBar = { AppTopBar(stringResource(R.string.nav_khata)) },
@@ -115,30 +123,29 @@ fun PartiesScreen(nav: NavHostController) {
             ExtendedFloatingActionButton(
                 onClick = { nav.navigate(Routes.partyEdit(ui.type)) },
                 icon = { Icon(Icons.Rounded.PersonAdd, null) },
-                text = { Text(stringResource(if (isCustomer) R.string.add_customer else R.string.add_supplier)) },
+                text = { Text(stringResource(words.add)) },
             )
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             TabRow(selectedTabIndex = if (isCustomer) 0 else 1) {
-                Tab(selected = isCustomer, onClick = { vm.type.value = PartyType.CUSTOMER }, text = { Text(stringResource(R.string.customers)) })
-                Tab(selected = !isCustomer, onClick = { vm.type.value = PartyType.SUPPLIER }, text = { Text(stringResource(R.string.suppliers)) })
+                Tab(selected = isCustomer, onClick = { vm.type.value = PartyType.CUSTOMER }, text = { Text(stringResource(PartyType.CUSTOMER.words().many)) })
+                Tab(selected = !isCustomer, onClick = { vm.type.value = PartyType.SUPPLIER }, text = { Text(stringResource(PartyType.SUPPLIER.words().many)) })
             }
             LazyColumn(contentPadding = PaddingValues(bottom = 96.dp)) {
                 item {
                     Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         StatTile(
                             stringResource(if (isCustomer) R.string.total_receivable else R.string.total_payable),
-                            money(ui.total),
-                            if (isCustomer) mc.negative else mc.warning,
+                            money(if (isCustomer) ui.receivable else ui.payable),
+                            if (!isCustomer) mc.warning else if (personal) mc.positive else mc.negative,
                             Modifier.weight(1f),
                         )
-                        StatTile(
-                            stringResource(if (isCustomer) R.string.customer_count else R.string.supplier_count),
-                            num(ui.count),
-                            MaterialTheme.colorScheme.primary,
-                            Modifier.weight(1f),
-                        )
+                        if (personal && isCustomer) {
+                            StatTile(stringResource(R.string.total_payable), money(ui.payable), mc.warning, Modifier.weight(1f))
+                        } else {
+                            StatTile(stringResource(words.count), num(ui.count), MaterialTheme.colorScheme.primary, Modifier.weight(1f))
+                        }
                     }
                 }
                 item {
@@ -160,8 +167,8 @@ fun PartiesScreen(nav: NavHostController) {
                     item {
                         EmptyState(
                             icon = Icons.Rounded.Groups,
-                            title = stringResource(if (isCustomer) R.string.empty_customers_title else R.string.empty_suppliers_title),
-                            message = stringResource(R.string.empty_parties_message),
+                            title = stringResource(words.emptyTitle),
+                            message = stringResource(words.emptyMessage),
                         )
                     }
                 }
@@ -201,8 +208,8 @@ fun PartyRow(p: PartyWithBalance, onClick: () -> Unit) {
 fun balanceLabel(type: PartyType, receivable: Long): Pair<String, Color> {
     val mc = LocalMoneyColors.current
     return when {
-        receivable > 0 -> stringResource(R.string.balance_get) to mc.negative
-        receivable < 0 -> stringResource(R.string.balance_give) to (if (type == PartyType.SUPPLIER) mc.warning else mc.positive)
+        receivable > 0 -> stringResource(R.string.balance_get) to (if (LocalBook.current.personal) mc.positive else mc.negative)
+        receivable < 0 -> stringResource(R.string.balance_give) to (if (type == PartyType.SUPPLIER || LocalBook.current.personal) mc.warning else mc.positive)
         else -> stringResource(R.string.balance_settled) to MaterialTheme.colorScheme.onSurfaceVariant
     }
 }

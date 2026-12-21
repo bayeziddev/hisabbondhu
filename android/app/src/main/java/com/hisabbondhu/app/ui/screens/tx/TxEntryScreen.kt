@@ -71,11 +71,15 @@ import com.hisabbondhu.app.R
 import com.hisabbondhu.app.core.Dates
 import com.hisabbondhu.app.core.Limits
 import com.hisabbondhu.app.data.repo.LedgerValidationException.Reason
-import com.hisabbondhu.app.domain.EXPENSE_CATEGORIES
+import com.hisabbondhu.app.domain.BookConfig
+import com.hisabbondhu.app.domain.BookKind
+import com.hisabbondhu.app.domain.BookList
 import com.hisabbondhu.app.domain.Memo
 import com.hisabbondhu.app.domain.PartyType
 import com.hisabbondhu.app.domain.PayMethod
+import com.hisabbondhu.app.domain.SHOP_DUE
 import com.hisabbondhu.app.domain.TxType
+import com.hisabbondhu.app.ui.LocalBook
 import com.hisabbondhu.app.ui.appContainer
 import com.hisabbondhu.app.ui.appViewModel
 import com.hisabbondhu.app.ui.color
@@ -85,16 +89,18 @@ import com.hisabbondhu.app.ui.components.ConfirmDialog
 import com.hisabbondhu.app.ui.components.NameAvatar
 import com.hisabbondhu.app.ui.components.SectionCard
 import com.hisabbondhu.app.ui.date
-import com.hisabbondhu.app.ui.expenseCategoryRes
 import com.hisabbondhu.app.ui.icon
+import com.hisabbondhu.app.ui.label
 import com.hisabbondhu.app.ui.labelRes
 import com.hisabbondhu.app.ui.money
 import com.hisabbondhu.app.ui.nav.Routes
 import com.hisabbondhu.app.ui.num
 import com.hisabbondhu.app.ui.qty
+import com.hisabbondhu.app.ui.screens.lists.ChoiceChips
 import com.hisabbondhu.app.ui.screens.products.QtyField
 import com.hisabbondhu.app.ui.theme.LocalMoneyColors
 import com.hisabbondhu.app.ui.unitRes
+import com.hisabbondhu.app.ui.words
 import com.hisabbondhu.app.util.Messages
 import com.hisabbondhu.app.util.PdfReceipt
 import com.hisabbondhu.app.util.Review
@@ -104,7 +110,9 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun TxEntryScreen(nav: NavHostController) {
-    val vm = appViewModel { c, s -> TxEntryViewModel(c, s) }
+    val kind = LocalBook.current.kind
+    val personal = kind == BookKind.PERSONAL
+    val vm = appViewModel { c, s -> TxEntryViewModel(c, s, kind) }
     val parties by vm.parties.collectAsStateWithLifecycle()
     val products by vm.products.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -133,7 +141,7 @@ fun TxEntryScreen(nav: NavHostController) {
     Scaffold(
         topBar = {
             AppTopBar(
-                title = stringResource(type.labelRes()),
+                title = type.label(),
                 onBack = leave,
                 containerColor = accent,
                 contentColor = Color.White,
@@ -158,7 +166,7 @@ fun TxEntryScreen(nav: NavHostController) {
                             )
                         }
                     }
-                    vm.error?.let { Text(errorText(it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp)) }
+                    vm.error?.let { Text(errorText(it, personal), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp)) }
                     Spacer(Modifier.height(8.dp))
                     Button(
                         onClick = { vm.save() },
@@ -175,7 +183,7 @@ fun TxEntryScreen(nav: NavHostController) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             // Cash / credit switch
-            if (vm.allowsCredit) {
+            if (vm.showsCreditSwitch) {
                 val (cashLabel, creditLabel) = when (type) {
                     TxType.SALE -> R.string.mode_cash_sale to R.string.mode_credit_sale
                     TxType.PURCHASE -> R.string.mode_cash_purchase to R.string.mode_credit_purchase
@@ -199,9 +207,7 @@ fun TxEntryScreen(nav: NavHostController) {
                 val p = vm.party
                 SelectorCard(
                     icon = Icons.Rounded.Person,
-                    title = p?.name ?: stringResource(
-                        if (vm.defaultPartyType == PartyType.CUSTOMER) R.string.select_customer else R.string.select_supplier,
-                    ),
+                    title = p?.name ?: stringResource(vm.defaultPartyType.words().select),
                     subtitle = p?.phone ?: stringResource(if (required) R.string.required else R.string.optional),
                     selected = p != null,
                     highlight = required && p == null && vm.error == Reason.PARTY_REQUIRED,
@@ -263,7 +269,7 @@ fun TxEntryScreen(nav: NavHostController) {
                 AmountField(
                     value = vm.amount,
                     onValueChange = { vm.amount = it; vm.error = null },
-                    label = stringResource(amountLabel(type)),
+                    label = stringResource(amountLabel(type, personal)),
                     big = true,
                     isError = vm.error == Reason.AMOUNT_REQUIRED,
                     modifier = Modifier.focusRequester(amountFocus).testTag("amount"),
@@ -282,14 +288,18 @@ fun TxEntryScreen(nav: NavHostController) {
                 )
             }
 
-            // Expense category
-            if (type == TxType.EXPENSE) {
+            // What for, and for whom
+            vm.categories?.let { list ->
                 Text(stringResource(R.string.category), style = MaterialTheme.typography.titleSmall)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    EXPENSE_CATEGORIES.forEach { key ->
-                        FilterChip(vm.category == key, { vm.category = key }, { Text(stringResource(expenseCategoryRes(key))) })
-                    }
+                // Buying on credit is never paying off a shop.
+                ChoiceChips(list, vm.category, without = SHOP_DUE.takeIf { type == TxType.PURCHASE }) { vm.category = it ?: BookConfig.OTHER }
+                if (personal && type == TxType.EXPENSE && vm.category == SHOP_DUE) {
+                    Text(stringResource(R.string.shop_due_hint), style = MaterialTheme.typography.bodySmall, color = mc.warning)
                 }
+            }
+            if (vm.showsMember) {
+                Text(stringResource(R.string.member_for), style = MaterialTheme.typography.titleSmall)
+                ChoiceChips(BookList.MEMBER, vm.member) { vm.member = it }
             }
 
             // Payment method
@@ -380,7 +390,7 @@ fun TxEntryScreen(nav: NavHostController) {
             title = { Text(stringResource(R.string.saved_title)) },
             text = {
                 Column {
-                    Text(stringResource(type.labelRes()) + ": " + money(if (type == TxType.PAYMENT_IN || type == TxType.PAYMENT_OUT) tx.paidPaisa else tx.totalPaisa), fontWeight = FontWeight.SemiBold)
+                    Text(type.label() + ": " + money(if (type == TxType.PAYMENT_IN || type == TxType.PAYMENT_OUT) tx.paidPaisa else tx.totalPaisa), fontWeight = FontWeight.SemiBold)
                     if (tx.totalPaisa - tx.paidPaisa > 0 && vm.party != null) {
                         Text(stringResource(R.string.due_amount, money(tx.totalPaisa - tx.paidPaisa)), color = mc.negative)
                     }
@@ -408,7 +418,7 @@ fun TxEntryScreen(nav: NavHostController) {
                             val party = vm.party ?: return@TextButton
                             scope.launch {
                                 val balance = vm.partyBalance(party.id)
-                                val msg = Messages.forTransaction(context, row, party.type, balance, vm.businessName())
+                                val msg = Messages.forTransaction(context, row, party.type, balance, vm.businessName(), kind)
                                 Share.text(context, msg)
                             }
                         }) { Text(stringResource(R.string.send_message)) }
@@ -477,9 +487,10 @@ private fun SelectorCard(
     }
 }
 
-private fun amountLabel(type: TxType): Int = when (type) {
+private fun amountLabel(type: TxType, personal: Boolean): Int = when (type) {
     TxType.SALE -> R.string.sale_amount
-    TxType.PURCHASE -> R.string.purchase_amount
+    TxType.PURCHASE -> if (personal) R.string.credit_amount else R.string.purchase_amount
+    TxType.CASH_IN -> if (personal) R.string.income_amount else R.string.amount
     TxType.PAYMENT_IN -> R.string.amount_received
     TxType.PAYMENT_OUT -> R.string.amount_paid
     TxType.EXPENSE -> R.string.expense_amount
@@ -495,11 +506,11 @@ private fun paidLabel(type: TxType): Int = when (type) {
 }
 
 @Composable
-private fun errorText(reason: Reason): String = stringResource(
+private fun errorText(reason: Reason, personal: Boolean): String = stringResource(
     when (reason) {
         Reason.AMOUNT_REQUIRED -> R.string.error_amount_required
         Reason.PAID_TOO_HIGH -> R.string.error_paid_too_high
-        Reason.PARTY_REQUIRED -> R.string.error_party_required
+        Reason.PARTY_REQUIRED -> if (personal) R.string.error_party_required_personal else R.string.error_party_required
         Reason.PRODUCT_REQUIRED -> R.string.error_product_required
         Reason.QTY_REQUIRED -> R.string.error_qty_required
         Reason.AMOUNT_TOO_LARGE -> R.string.error_amount_too_large

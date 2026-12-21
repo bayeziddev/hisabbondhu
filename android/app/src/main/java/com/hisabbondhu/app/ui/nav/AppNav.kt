@@ -16,11 +16,14 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -31,29 +34,38 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.hisabbondhu.app.AppContainer
 import com.hisabbondhu.app.R
+import com.hisabbondhu.app.data.prefs.BusinessProfile
 import com.hisabbondhu.app.domain.PartyType
 import com.hisabbondhu.app.domain.TxType
+import com.hisabbondhu.app.ui.Book
+import com.hisabbondhu.app.ui.LocalBook
+import com.hisabbondhu.app.ui.appContainer
 import com.hisabbondhu.app.ui.screens.home.HomeScreen
+import com.hisabbondhu.app.ui.screens.home.PersonalHomeScreen
+import com.hisabbondhu.app.ui.screens.lists.ListsScreen
 import com.hisabbondhu.app.ui.screens.more.AccountScreen
 import com.hisabbondhu.app.ui.screens.more.ContactScreen
 import com.hisabbondhu.app.ui.screens.more.DeleteDataScreen
-import com.hisabbondhu.app.ui.screens.more.ReferralScreen
 import com.hisabbondhu.app.ui.screens.more.LegalScreen
 import com.hisabbondhu.app.ui.screens.more.MoreScreen
+import com.hisabbondhu.app.ui.screens.more.ReferralScreen
 import com.hisabbondhu.app.ui.screens.onboarding.AuthScreen
 import com.hisabbondhu.app.ui.screens.onboarding.BusinessSetupScreen
-import com.hisabbondhu.app.ui.screens.onboarding.ProfileScreen
 import com.hisabbondhu.app.ui.screens.onboarding.LanguageScreen
+import com.hisabbondhu.app.ui.screens.onboarding.ProfileScreen
 import com.hisabbondhu.app.ui.screens.parties.PartiesScreen
 import com.hisabbondhu.app.ui.screens.parties.PartyDetailScreen
 import com.hisabbondhu.app.ui.screens.parties.PartyEditScreen
 import com.hisabbondhu.app.ui.screens.products.ProductDetailScreen
 import com.hisabbondhu.app.ui.screens.products.ProductEditScreen
 import com.hisabbondhu.app.ui.screens.products.ProductsScreen
+import com.hisabbondhu.app.ui.screens.reports.PersonalReportScreen
 import com.hisabbondhu.app.ui.screens.reports.ReportsScreen
 import com.hisabbondhu.app.ui.screens.tx.TransactionsScreen
 import com.hisabbondhu.app.ui.screens.tx.TxDetailScreen
 import com.hisabbondhu.app.ui.screens.tx.TxEntryScreen
+import com.hisabbondhu.app.ui.toBook
+import kotlinx.coroutines.flow.map
 
 enum class StartState { Language, Auth, Profile, Setup, Main }
 
@@ -88,6 +100,7 @@ object Routes {
 
     const val TRANSACTIONS = "transactions"
     const val BUSINESS = "business"
+    const val LISTS = "lists"
     const val ACCOUNT = "account"
     const val PROFILE = "profile"
     const val CONTACT = "contact"
@@ -128,6 +141,17 @@ fun NavHostController.switchTab(route: String) {
 
 @Composable
 private fun MainNav() {
+    val container = appContainer()
+    val loaded by remember { container.settings.business.map<BusinessProfile?, Book?> { it.toBook() } }
+        .collectAsStateWithLifecycle(initialValue = null)
+    // Wait for the book, so a personal user never sees the shop home flash by.
+    val book = loaded ?: return
+    CompositionLocalProvider(LocalBook provides book) { BookNav(book) }
+}
+
+@Composable
+private fun BookNav(book: Book) {
+    val tabs = if (book.personal) tabs.filter { it.route != Routes.PRODUCTS } else tabs
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
@@ -156,10 +180,10 @@ private fun MainNav() {
             startDestination = Routes.HOME,
             modifier = Modifier.padding(bottom).consumeWindowInsets(bottom),
         ) {
-            composable(Routes.HOME) { HomeScreen(nav) }
+            composable(Routes.HOME) { if (book.personal) PersonalHomeScreen(nav) else HomeScreen(nav) }
             composable(Routes.PARTIES) { PartiesScreen(nav) }
             composable(Routes.PRODUCTS) { ProductsScreen(nav) }
-            composable(Routes.REPORTS) { ReportsScreen(nav) }
+            composable(Routes.REPORTS) { if (book.personal) PersonalReportScreen(nav) else ReportsScreen(nav) }
             composable(Routes.MORE) { MoreScreen(nav) }
 
             composable(Routes.PARTY, listOf(navArgument("id") { type = NavType.StringType })) { PartyDetailScreen(nav) }
@@ -189,6 +213,7 @@ private fun MainNav() {
             composable(Routes.TRANSACTIONS) { TransactionsScreen(nav) }
 
             composable(Routes.BUSINESS) { BusinessSetupScreen(editMode = true, onDone = { nav.popBackStack() }) }
+            composable(Routes.LISTS) { ListsScreen(nav) }
             composable(Routes.ACCOUNT) { AccountScreen(nav) }
             composable(Routes.PROFILE) { ProfileScreen(editMode = true, onDone = { nav.popBackStack() }) }
             composable(Routes.CONTACT) { ContactScreen(nav) }

@@ -3,7 +3,8 @@
 # হিসাববন্ধু · HisabBondhu
 
 **দোকানের হিসাব, সবসময় হাতের কাছে।** — An offline-first Bangla digital ledger (khata) for small businesses in Bangladesh:
-sales, dues (baki), payments, expenses, purchases and stock. Works with no internet and syncs automatically when online.
+sales, dues (baki), payments, expenses, purchases and stock. Also a personal/family account: spending, income, shop credit and
+money lent or borrowed. Works with no internet and syncs automatically when online.
 
 > **এই ফাইলটিই প্রজেক্টের উইকি।** কোন ফাইল কোথায়, কোন endpoint কী করে, কোন টেবিলে কী থাকে — সব এখানে।
 > **যেকোনো আপডেটের আগে ও পরে এই ফাইল হালনাগাদ করুন** ([নিয়ম](#rules--যা-কখনো-ভুল-করা-যাবে-না)); API টেবিল আর আসল কোড না মিললে CI ফেল করে।
@@ -36,7 +37,7 @@ sales, dues (baki), payments, expenses, purchases and stock. Works with no inter
 | Every endpoint must appear in the [API table](#api-reference). Run `node backend/scripts/check-api.mjs`. | CI fails if the server, the app, the website and this table disagree. |
 | **Strings:** edit `android/tools/strings_source.py`, then run `python3 android/tools/gen_strings.py`. Never edit `res/values*/strings.xml` by hand. | The XML is generated; hand edits are overwritten. |
 | **Website pages:** edit `website/tools/build_pages.py`, then run `python3 website/tools/build_pages.py`. Never edit `website/*.html` by hand. | The pages are generated; hand edits are overwritten. |
-| **Database changes:** add a new `backend/migrations/000N_*.sql`; never edit an applied migration. A Room (phone) schema change needs a version bump + migration in `AppDatabase.kt`. | Production D1 already ran 0001–0003 (0004–0005 run on the next deploy); users' phones hold version 1 (1.0.x) or 2 (1.1.0+). |
+| **Database changes:** add a new `backend/migrations/000N_*.sql`; never edit an applied migration. A Room (phone) schema change needs a version bump + migration in `AppDatabase.kt`. | Production D1 already ran 0001–0005 (0006 runs on the next deploy); users' phones hold version 1 (1.0.x); 2 and 3 are not released yet. |
 | Money = integer **paisa**, quantity = integer **milli-units**, time = **epoch ms (UTC)**; "today" uses Asia/Dhaka. | No rounding errors; same numbers on every device. |
 | Ledger is **append-only**; corrections are reversal entries (`reversal_of`). | Audit trail; sync can never lose an entry. |
 | New personal data collected → update privacy policy, terms and Data safety CSV (`docs/play-store/data-safety/build_csv.py`). | Play policy. |
@@ -75,7 +76,7 @@ sales, dues (baki), payments, expenses, purchases and stock. Works with no inter
 | `src/lib/sms.ts` | SMS gateways (BulkSMSBD, SSL Wireless, webhook) — off until `PHONE_OTP_ENABLED` |
 | `src/lib/sessions.ts` | Refresh-token rules: current / retry after a lost response / reused (stolen) |
 | `src/lib/users.ts` | User row → public JSON (`publicUser`, incl. `pro_until`/`pro_active`) |
-| `src/lib/validate.ts` | zod schemas: business, party, product, transaction, push/pull, contact |
+| `src/lib/validate.ts` | zod schemas: business (incl. `kind` and `config`), party, product, transaction, push/pull, contact |
 | `src/lib/referral.ts` | Referral rules (`REFERRAL`), code generator, points balance, decide/sweep referrals |
 | `src/routes/auth.ts` | `/v1/auth/*` — email code login, refresh, logout |
 | `src/routes/account.ts` | `/v1/account*` — profile, export, phone verify, sessions, **account deletion** (`deleteUserEverything`) |
@@ -89,6 +90,7 @@ sales, dues (baki), payments, expenses, purchases and stock. Works with no inter
 | `migrations/0003_referrals.sql` | `referral_codes`, `referrals`, `referral_claims`, `points_ledger`, `users.pro_until` |
 | `migrations/0004_refresh_retry.sql` | `sessions.prev_refresh_hash`, `sessions.rotated_at` |
 | `migrations/0005_transaction_memo.sql` | `transactions.memo_id` (products sold together) |
+| `migrations/0006_book_kind.sql` | `businesses.kind` (shop / personal / mess), `businesses.config` (own lists), `transactions.member` (who it was for) |
 | `scripts/e2e.mjs` | End-to-end test against a local Worker + D1 |
 | `scripts/check-api.mjs` | API contract check (server ↔ app ↔ website ↔ this README) |
 | `test/lib.test.ts` | Unit tests (vitest) |
@@ -101,20 +103,22 @@ sales, dues (baki), payments, expenses, purchases and stock. Works with no inter
 | `AppContainer.kt` | Manual DI: settings, Room DB, network, repositories, sync scheduler; reads the Play install referrer once |
 | `core/` | `Money` (paisa ⇄ ৳, Bengali digits, number-field cleaning), `Dates` (Asia/Dhaka, `today()` flow), `Ids` (UUIDs), `Limits` (same maximum lengths/amounts as the server's `validate.ts`) |
 | `domain/Types.kt` | Enums: `PartyType`, `TxType`, `PayMethod`, `SyncState`; `Ledger` rules |
+| `domain/Book.kt` | What the account is (`BookKind`: shop / personal / mess) and its own lists (`BookConfig`: categories, income sources, family members; added and hidden items) |
 | `domain/Memo.kt` | Several products in one entry: spread the paid money, merge the rows, receipt number |
-| `data/local/` | Room: `AppDatabase` (v2 + migrations), `Entities` (parties, products, transactions), `LedgerDao` |
-| `data/prefs/SettingsStore.kt` | DataStore: language, business profile, auth tokens, sync cursors, reminders, referral codes, last review request |
+| `data/local/` | Room: `AppDatabase` (v3 + migrations), `Entities` (parties, products, transactions), `LedgerDao` |
+| `data/prefs/SettingsStore.kt` | DataStore: language, business profile (incl. book kind and lists), auth tokens, sync cursors, reminders, referral codes, last review request |
 | `data/remote/` | `HisabApi` (Retrofit endpoints), `Network` (OkHttp, auth, `apiErrorCode()`), `TokenAuthenticator` (token refresh; only a 401 from `/refresh` signs out), `dto/Dtos.kt` |
-| `data/repo/` | `AuthRepository`, `LedgerRepository`, `SyncEngine` (push/pull), `ReferralRepository`, `Mappers` |
+| `data/repo/` | `AuthRepository`, `BookRepository` (book kind + own lists), `LedgerRepository`, `SyncEngine` (push/pull), `ReferralRepository`, `Mappers` |
 | `sync/` | `SyncWorker` (WorkManager sync), `SyncScheduler`, `ReminderWorker` (daily due reminders), `ConnectivityObserver` |
 | `ui/nav/AppNav.kt` | Navigation graph + `Routes` |
 | `ui/screens/…` | Screens (see [routes](#screens-and-routes)) |
 | `ui/components/Components.kt` | Shared UI: `AppTopBar`, `SectionCard`, `NavRow`, `AmountField`, `ConfirmDialog`, `SyncChip`… |
+| `ui/BookUi.kt` | `LocalBook` and the words, category names and icons for the current book kind |
 | `ui/Labels.kt` | `num()`, `date()`, `money()` helpers (Bangla digits) |
 | `ui/theme/` | Colours, typography, theme |
-| `util/` | `Share` (WhatsApp/SMS/email/Play links, **`PLAY_PACKAGE`**), `PdfStatement`, `PdfReceipt` (sale receipt), `Review` (Play In-App Review + when to ask), `Exporter` (CSV/JSON), `Messages` (reminder texts), `InstallReferrer`, `ReferralCode` |
+| `util/` | `Share` (WhatsApp/SMS/email/Play links, **`PLAY_PACKAGE`**), `PdfStatement`, `PdfReceipt` (sale receipt), `PdfMonthReport` (personal month report), `Review` (Play In-App Review + when to ask), `Exporter` (CSV/JSON), `Messages` (reminder texts), `InstallReferrer`, `ReferralCode` |
 
-Other Android folders: `app/src/test/` (JVM tests: rules, token refresh, and with Robolectric the real Room database + 1→2 upgrade, sale screen, receipt), `app/schemas/` (exported Room schemas — commit every new version), `app/src/androidTest/` (`ScreenshotTour`, `GuideTour` UI tours + `DemoData`),
+Other Android folders: `app/src/test/` (JVM tests: rules, token refresh, and with Robolectric the real Room database + upgrades from version 1, sale screen, receipt, personal book screens and month PDF), `app/schemas/` (exported Room schemas — commit every new version), `app/src/androidTest/` (`ScreenshotTour`, `GuideTour` UI tours + `DemoData`),
 `tools/` (`strings_source.py` + `gen_strings.py`, `screenshot-tour.sh`, `guide-tour.sh`), `gradle/libs.versions.toml` (dependency versions).
 
 ---
@@ -163,9 +167,9 @@ Auth: `Authorization: Bearer <access_token>` (JWT, 15 min) unless marked *none*.
 | `DELETE` | `/v1/account/sessions/:sid` | Bearer | — | `{ok}` — sign out one device | — |
 | `DELETE` | `/v1/account` | Bearer | — | `{ok, deleted_businesses}` — deletes everything | app, website |
 | `GET` | `/v1/businesses` | Bearer | — | `{businesses: [business]}` | app |
-| `POST` | `/v1/businesses/link` | Bearer | business `{id, name, owner_name, phone, address, business_type, opening_cash_paisa, updated_at}` | business — `201` new, `200` existing | app |
+| `POST` | `/v1/businesses/link` | Bearer | business `{id, name, owner_name, phone, address, business_type, opening_cash_paisa, kind?, config?, updated_at}` | business — `201` new, `200` existing | app |
 | `PUT` | `/v1/businesses/:id` | Bearer (member) | business (same `id`) | business | app |
-| `POST` | `/v1/businesses/:id/sync/push` | Bearer (member, not viewer) + `Idempotency-Key` header | `{device_id, parties[], products[], transactions[]}` (≤500 each) | `{ok, accepted{…}, rejected[{entity,id,reason}]}` | app (`SyncEngine`) |
+| `POST` | `/v1/businesses/:id/sync/push` | Bearer (member, not viewer) + `Idempotency-Key` header | `{device_id, parties[], products[], transactions[]}` (≤500 each; a transaction may carry `memo_id`, `member`) | `{ok, accepted{…}, rejected[{entity,id,reason}]}` | app (`SyncEngine`) |
 | `POST` | `/v1/businesses/:id/sync/pull` | Bearer (member) | `{cursors{parties,products,transactions}, limit≤1000}` | `{business, parties, products, transactions, cursors, has_more}` | app (`SyncEngine`) |
 | `POST` | `/v1/public/contact` | none | `{name, phone?, email?, subject, message, source, website}` (`website` = honeypot) | `{ok, id}` | app, website |
 | `GET` | `/v1/referral` | Bearer | — | referral summary: `{code, share_url, points, pro_until, pro_active, redeem_enabled, can_apply, applied_code, applied_status, stats, rules, history}` | app |
@@ -217,11 +221,11 @@ The app maps codes to Bangla/English messages (`authErrorText`, `referralErrorTe
 | `users` | `id` | email (unique), phone, name, marketing opt-in, `pro_until` |
 | `otp_codes` | `id` | hashed login/phone codes (deleted after 24 h) |
 | `sessions` | `id` | hashed refresh token (+ the previous one until the new one is used), device id/name, expiry, revoked |
-| `businesses` | `id` | shop profile, `owner_user_id`, `last_sync_at` |
+| `businesses` | `id` | shop/book profile, `kind` (`shop`/`personal`/`mess`), `config` (JSON: own categories, income sources, members), `owner_user_id`, `last_sync_at` |
 | `business_members` | `(business_id, user_id)` | role: owner / manager / cashier / viewer |
 | `parties` | `(business_id, id)` | customers & suppliers, `server_seq` |
 | `products` | `(business_id, id)` | products & stock settings, `server_seq` |
-| `transactions` | `(business_id, id)` | append-only ledger, `reversal_of`, `memo_id` (products sold together, NULL = single entry), `received_at`, `server_seq` |
+| `transactions` | `(business_id, id)` | append-only ledger, `reversal_of`, `memo_id` (products sold together, NULL = single entry), `member` (who it was for, NULL = not written), `received_at`, `server_seq` |
 | `audit_logs` | `id` | security/audit events (kept 12 months) |
 | `support_messages` | `id` | contact form messages |
 | `deletion_log` | `id` | proof of deletion (email hash only) |
@@ -232,8 +236,8 @@ The app maps codes to Bangla/English messages (`authErrorText`, `referralErrorTe
 
 Apply locally: `cd backend && npx wrangler d1 migrations apply hisabbondhu --local`. Production: the Backend workflow applies them on `main`.
 
-### Phone — Room (`data/local/`, version 2)
-`parties`, `products`, `transactions` (+ `syncState` per row; `memoId` since version 2, `MIGRATION_1_2`). Settings, tokens and cursors live in DataStore (`SettingsStore`).
+### Phone — Room (`data/local/`, version 3)
+`parties`, `products`, `transactions` (+ `syncState` per row; `memoId` since version 2, `MIGRATION_1_2`; `member` since version 3, `MIGRATION_2_3`). Settings, tokens and cursors live in DataStore (`SettingsStore`).
 
 ---
 
@@ -242,13 +246,14 @@ Apply locally: `cd backend && npx wrangler d1 migrations apply hisabbondhu --loc
 ### Screens and routes
 | Route (`Routes`) | Screen file |
 |---|---|
-| onboarding (before login) | `ui/screens/onboarding/` — `LanguageScreen`, `AuthScreen` (email code), `ProfileScreen` (name, mobile, referral code), `BusinessSetupScreen` |
-| `home` | `home/HomeScreen` (+ `HomeViewModel`) |
+| onboarding (before login) | `ui/screens/onboarding/` — `LanguageScreen`, `AuthScreen` (email code), `ProfileScreen` (name, mobile, referral code), `BusinessSetupScreen` (book kind: shop / personal; mess is shown as coming soon) |
+| `home` | `home/HomeScreen` (+ `HomeViewModel`); personal book: `home/PersonalHomeScreen` |
 | `parties` · `party/{id}` · `partyEdit?type&id` | `parties/PartiesScreen` · `PartyDetailScreen` · `PartyEditScreen` |
 | `products` · `product/{id}` · `productEdit?id` | `products/ProductsScreen` · `ProductDetailScreen` · `ProductEditScreen` |
 | `txNew/{type}?partyId&productId` · `tx/{id}` · `transactions` | `tx/TxEntryScreen` (+ `TxEntryViewModel`; several products, receipt after saving) · `TxDetailScreen` (whole memo, receipt PDF) · `TransactionsScreen` |
-| `reports` | `reports/ReportsScreen` |
+| `reports` | `reports/ReportsScreen`; personal book: `reports/PersonalReportScreen` (month, categories, members, PDF) |
 | `more` | `more/MoreScreen` |
+| `lists` | `lists/ListsScreen` — own categories, income sources, family members (+ `CategoryComponents`) |
 | `business` · `profile` · `account` | `BusinessSetupScreen` (edit) · `ProfileScreen` (edit) · `more/AccountScreen` |
 | `referral` | `more/ReferralScreen` |
 | `contact` · `deleteData` · `legal/{page}` | `more/ContactScreen` · `DeleteDataScreen` · `LegalScreen` (bundled website pages) |

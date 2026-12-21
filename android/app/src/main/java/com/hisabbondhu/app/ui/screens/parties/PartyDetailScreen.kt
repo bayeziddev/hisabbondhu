@@ -69,6 +69,7 @@ import com.hisabbondhu.app.data.local.TxRow
 import com.hisabbondhu.app.domain.PartyType
 import com.hisabbondhu.app.domain.TxType
 import com.hisabbondhu.app.sync.Notifications
+import com.hisabbondhu.app.ui.LocalBook
 import com.hisabbondhu.app.ui.appContainer
 import com.hisabbondhu.app.ui.appViewModel
 import com.hisabbondhu.app.ui.components.AppTopBar
@@ -81,6 +82,7 @@ import com.hisabbondhu.app.ui.money
 import com.hisabbondhu.app.ui.nav.Routes
 import com.hisabbondhu.app.ui.screens.tx.TxListItem
 import com.hisabbondhu.app.ui.theme.LocalMoneyColors
+import com.hisabbondhu.app.ui.words
 import com.hisabbondhu.app.util.Messages
 import com.hisabbondhu.app.util.PdfStatement
 import com.hisabbondhu.app.util.Share
@@ -137,14 +139,15 @@ fun PartyDetailScreen(nav: NavHostController) {
     }
     val party = p.party
     val isCustomer = party.type == PartyType.CUSTOMER
+    val book = LocalBook.current
     val (label, color) = balanceLabel(party.type, p.receivablePaisa)
-    val statementText = { Messages.statement(context, party.name, party.type, p.receivablePaisa, ui.businessName) }
+    val statementText = { Messages.statement(context, party.name, party.type, p.receivablePaisa, ui.businessName, book.kind) }
 
     Scaffold(
         topBar = {
             AppTopBar(
                 title = party.name,
-                subtitle = stringResource(if (isCustomer) R.string.customer else R.string.supplier),
+                subtitle = stringResource(party.type.words().one),
                 onBack = { nav.popBackStack() },
                 actions = {
                     party.phone?.let { phone ->
@@ -177,20 +180,31 @@ fun PartyDetailScreen(nav: NavHostController) {
                             party.phone?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                         }
                     }
-                    if (isCustomer) {
+                    if (isCustomer || book.personal) {
                         Spacer(Modifier.height(10.dp))
                         TextButton(onClick = { pickDate = true }) {
                             Icon(Icons.Rounded.Alarm, null, Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(
-                                party.reminderAt?.let { stringResource(R.string.reminder_on, date(it)) }
-                                    ?: stringResource(R.string.set_reminder),
+                                party.reminderAt?.let { stringResource(if (book.personal) R.string.return_on else R.string.reminder_on, date(it)) }
+                                    ?: stringResource(if (book.personal) R.string.set_return_reminder else R.string.set_reminder),
                             )
                         }
                     }
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        if (isCustomer) {
+                        if (isCustomer && book.personal) {
+                            Button(
+                                onClick = { nav.navigate(Routes.txNew(TxType.PAYMENT_OUT, partyId = party.id)) },
+                                modifier = Modifier.weight(1f).height(48.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = mc.purchase),
+                            ) { Text(stringResource(R.string.action_payment_out)) }
+                            Button(
+                                onClick = { nav.navigate(Routes.txNew(TxType.PAYMENT_IN, partyId = party.id)) },
+                                modifier = Modifier.weight(1f).height(48.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = mc.paymentIn),
+                            ) { Text(stringResource(R.string.action_payment_in)) }
+                        } else if (isCustomer) {
                             Button(
                                 onClick = { nav.navigate(Routes.txNew(TxType.PAYMENT_IN, partyId = party.id)) },
                                 modifier = Modifier.weight(1f).height(48.dp),
@@ -209,7 +223,7 @@ fun PartyDetailScreen(nav: NavHostController) {
                             OutlinedButton(
                                 onClick = { nav.navigate(Routes.txNew(TxType.PURCHASE, partyId = party.id)) },
                                 modifier = Modifier.weight(1f).height(48.dp),
-                            ) { Text(stringResource(R.string.action_credit_purchase)) }
+                            ) { Text(stringResource(if (book.personal) R.string.action_shop_credit else R.string.action_credit_purchase)) }
                         }
                     }
                     Spacer(Modifier.height(12.dp))
@@ -221,7 +235,7 @@ fun PartyDetailScreen(nav: NavHostController) {
                             scope.launch {
                                 val rows = container.ledger.partyStatementRows(party.id)
                                 val biz = container.settings.business.first()
-                                val file = PdfStatement.create(context, p, rows, biz?.name.orEmpty(), biz?.phone.orEmpty())
+                                val file = PdfStatement.create(context, p, rows, biz?.name.orEmpty(), biz?.phone.orEmpty(), book.kind)
                                 Share.file(context, file, "application/pdf", context.getString(R.string.pdf_statement_title))
                             }
                         }
@@ -237,7 +251,7 @@ fun PartyDetailScreen(nav: NavHostController) {
             }
             if (ui.rows.isEmpty()) {
                 item {
-                    EmptyState(Icons.Rounded.ReceiptLong, stringResource(R.string.no_transactions_yet), stringResource(R.string.no_transactions_party))
+                    EmptyState(Icons.Rounded.ReceiptLong, stringResource(R.string.no_transactions_yet), stringResource(if (book.personal) R.string.no_transactions_person else R.string.no_transactions_party))
                 }
             }
             items(ui.rows, key = { it.tx.id }) { row -> TxListItem(row) { nav.navigate(Routes.tx(row.tx.id)) } }

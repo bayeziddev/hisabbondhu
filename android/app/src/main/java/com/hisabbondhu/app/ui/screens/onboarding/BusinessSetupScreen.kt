@@ -1,5 +1,7 @@
 package com.hisabbondhu.app.ui.screens.onboarding
 
+import androidx.annotation.StringRes
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -17,11 +19,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Restaurant
+import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -34,6 +42,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -49,6 +59,7 @@ import com.hisabbondhu.app.core.Money
 import com.hisabbondhu.app.core.newId
 import com.hisabbondhu.app.data.prefs.BusinessProfile
 import com.hisabbondhu.app.domain.BUSINESS_TYPES
+import com.hisabbondhu.app.domain.BookKind
 import com.hisabbondhu.app.ui.appContainer
 import com.hisabbondhu.app.ui.businessTypeRes
 import com.hisabbondhu.app.ui.components.AmountField
@@ -71,9 +82,13 @@ fun BusinessSetupScreen(editMode: Boolean = false, onDone: () -> Unit = {}) {
     var address by rememberSaveable { mutableStateOf("") }
     var type by rememberSaveable { mutableStateOf("general_store") }
     var cash by rememberSaveable { mutableStateOf("") }
+    var kindKey by rememberSaveable { mutableStateOf(BookKind.SHOP.key) }
+    var kindLocked by remember { mutableStateOf(editMode) }
+    var accountName by remember { mutableStateOf("") }
+    val personal = kindKey == BookKind.PERSONAL.key
     var nameError by remember { mutableStateOf(false) }
     var legalPage by remember { mutableStateOf<String?>(null) }
-    val defaultName = stringResource(R.string.default_shop_name)
+    val defaultName = stringResource(if (personal) R.string.default_book_name else R.string.default_shop_name)
 
     LaunchedEffect(Unit) {
         container.settings.business.first()?.let { b ->
@@ -81,9 +96,21 @@ fun BusinessSetupScreen(editMode: Boolean = false, onDone: () -> Unit = {}) {
             if (!loaded) {
                 name = b.name; owner = b.ownerName; phone = b.phone; address = b.address
                 type = b.type; cash = Money.toInput(b.openingCashPaisa)
+                kindKey = b.kind
             }
         }
+        accountName = container.settings.auth.first().name.orEmpty()
+        // Words, reports and balances depend on the kind, so it is fixed once something is written.
+        if (editMode) kindLocked = container.ledger.hasEntries()
         loaded = true
+    }
+
+    fun chooseKind(kind: BookKind) {
+        kindKey = kind.key
+        // A personal book is usually called after its owner.
+        if (kind == BookKind.PERSONAL && name.isBlank()) name = accountName
+        if (kind == BookKind.SHOP && name == accountName) name = ""
+        nameError = false
     }
 
     fun save(skip: Boolean) {
@@ -98,6 +125,8 @@ fun BusinessSetupScreen(editMode: Boolean = false, onDone: () -> Unit = {}) {
                 address = address.trim(),
                 type = type,
                 openingCashPaisa = Money.parseToPaisa(cash) ?: 0,
+                kind = kindKey,
+                config = existing?.config,
                 updatedAt = maxOf(Dates.now(), (existing?.updatedAt ?: 0) + 1),
             )
             if (editMode) {
@@ -112,7 +141,7 @@ fun BusinessSetupScreen(editMode: Boolean = false, onDone: () -> Unit = {}) {
 
     Scaffold(
         topBar = {
-            if (editMode) AppTopBar(stringResource(R.string.business_profile), onBack = onDone)
+            if (editMode) AppTopBar(stringResource(if (personal) R.string.book_profile else R.string.business_profile), onBack = onDone)
         },
         bottomBar = {
             Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(16.dp)) {
@@ -140,7 +169,7 @@ fun BusinessSetupScreen(editMode: Boolean = false, onDone: () -> Unit = {}) {
                     Image(painterResource(R.drawable.ic_brand_logo), null, Modifier.size(48.dp))
                     Spacer(Modifier.size(12.dp))
                     Column {
-                        Text(stringResource(R.string.setup_title), style = MaterialTheme.typography.headlineSmall)
+                        Text(stringResource(if (personal) R.string.setup_title_personal else R.string.setup_title), style = MaterialTheme.typography.headlineSmall)
                         Text(
                             stringResource(R.string.setup_subtitle),
                             style = MaterialTheme.typography.bodyMedium,
@@ -152,54 +181,76 @@ fun BusinessSetupScreen(editMode: Boolean = false, onDone: () -> Unit = {}) {
             } else {
                 Spacer(Modifier.height(8.dp))
             }
+            if (kindLocked) {
+                Text(
+                    stringResource(kindLabel(BookKind.of(kindKey))) + " — " + stringResource(R.string.kind_locked),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                Text(stringResource(R.string.kind_question), style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.height(6.dp))
+                KindCard(BookKind.SHOP, Icons.Rounded.Storefront, R.string.kind_shop_desc, kindKey) { chooseKind(BookKind.SHOP) }
+                KindCard(BookKind.PERSONAL, Icons.Rounded.Person, R.string.kind_personal_desc, kindKey) { chooseKind(BookKind.PERSONAL) }
+                KindCard(BookKind.MESS, Icons.Rounded.Restaurant, R.string.kind_mess_desc, kindKey, enabled = false) {}
+            }
+            Spacer(Modifier.height(12.dp))
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it.take(Limits.NAME); nameError = false },
-                label = { Text(stringResource(R.string.shop_name) + " *") },
+                label = { Text(stringResource(if (personal) R.string.book_name else R.string.shop_name) + " *") },
                 isError = nameError,
-                supportingText = if (nameError) { { Text(stringResource(R.string.error_required)) } } else null,
+                supportingText = when {
+                    nameError -> { { Text(stringResource(R.string.error_required)) } }
+                    personal -> { { Text(stringResource(R.string.book_name_help)) } }
+                    else -> null
+                },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                 modifier = Modifier.fillMaxWidth().testTag("setup_name"),
             )
             Spacer(Modifier.height(10.dp))
-            OutlinedTextField(
-                value = owner, onValueChange = { owner = it.take(Limits.NAME) },
-                label = { Text(stringResource(R.string.owner_name)) }, singleLine = true,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(10.dp))
-            OutlinedTextField(
-                value = phone, onValueChange = { phone = it.filter { c -> c.isDigit() || c == '+' }.take(Limits.PHONE) },
-                label = { Text(stringResource(R.string.mobile_number)) }, singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(16.dp))
-            Text(stringResource(R.string.business_type), style = MaterialTheme.typography.titleSmall)
-            Spacer(Modifier.height(6.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                BUSINESS_TYPES.forEach { key ->
-                    FilterChip(
-                        selected = type == key,
-                        onClick = { type = key },
-                        label = { Text(stringResource(businessTypeRes(key))) },
-                    )
+            if (!personal) {
+                OutlinedTextField(
+                    value = owner, onValueChange = { owner = it.take(Limits.NAME) },
+                    label = { Text(stringResource(R.string.owner_name)) }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = phone, onValueChange = { phone = it.filter { c -> c.isDigit() || c == '+' }.take(Limits.PHONE) },
+                    label = { Text(stringResource(R.string.mobile_number)) }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(16.dp))
+                Text(stringResource(R.string.business_type), style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.height(6.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BUSINESS_TYPES.forEach { key ->
+                        FilterChip(
+                            selected = type == key,
+                            onClick = { type = key },
+                            label = { Text(stringResource(businessTypeRes(key))) },
+                        )
+                    }
                 }
+                Spacer(Modifier.height(12.dp))
             }
-            Spacer(Modifier.height(12.dp))
             AmountField(
                 value = cash, onValueChange = { cash = it },
                 label = stringResource(R.string.opening_cash),
-                supportingText = stringResource(R.string.opening_cash_help),
+                supportingText = stringResource(if (personal) R.string.opening_cash_help_personal else R.string.opening_cash_help),
             )
-            Spacer(Modifier.height(6.dp))
-            OutlinedTextField(
-                value = address, onValueChange = { address = it.take(Limits.ADDRESS) },
-                label = { Text(stringResource(R.string.address)) },
-                modifier = Modifier.fillMaxWidth(), minLines = 2,
-            )
+            if (!personal) {
+                Spacer(Modifier.height(6.dp))
+                OutlinedTextField(
+                    value = address, onValueChange = { address = it.take(Limits.ADDRESS) },
+                    label = { Text(stringResource(R.string.address)) },
+                    modifier = Modifier.fillMaxWidth(), minLines = 2,
+                )
+            }
             if (!editMode) {
                 Spacer(Modifier.height(16.dp))
                 Text(
@@ -219,6 +270,42 @@ fun BusinessSetupScreen(editMode: Boolean = false, onDone: () -> Unit = {}) {
     legalPage?.let { page ->
         Dialog(onDismissRequest = { legalPage = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             LegalContent(page = page, onClose = { legalPage = null })
+        }
+    }
+}
+
+private fun kindLabel(kind: BookKind): Int = when (kind) {
+    BookKind.SHOP -> R.string.kind_shop
+    BookKind.PERSONAL -> R.string.kind_personal
+    BookKind.MESS -> R.string.kind_mess
+}
+
+@Composable
+private fun KindCard(
+    kind: BookKind,
+    icon: ImageVector,
+    @StringRes description: Int,
+    selectedKey: String,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    val chosen = kind.key == selectedKey
+    Surface(
+        selected = chosen,
+        onClick = onClick,
+        enabled = enabled,
+        shape = MaterialTheme.shapes.medium,
+        color = if (chosen) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(if (chosen) 2.dp else 1.dp, if (chosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp).alpha(if (enabled) 1f else 0.55f).testTag("kind_${kind.key}"),
+    ) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.size(12.dp))
+            Column {
+                Text(stringResource(kindLabel(kind)), style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(description), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }

@@ -43,13 +43,13 @@ import com.hisabbondhu.app.data.local.MethodTotal
 import com.hisabbondhu.app.data.local.PeriodSummary
 import com.hisabbondhu.app.ui.appContainer
 import com.hisabbondhu.app.ui.appViewModel
+import com.hisabbondhu.app.ui.categoryLabel
 import com.hisabbondhu.app.ui.components.AppTopBar
 import com.hisabbondhu.app.ui.components.LabelValue
 import com.hisabbondhu.app.ui.components.NavRow
 import com.hisabbondhu.app.ui.components.RowDivider
 import com.hisabbondhu.app.ui.components.SectionCard
 import com.hisabbondhu.app.ui.components.StatTile
-import com.hisabbondhu.app.ui.expenseCategoryRes
 import com.hisabbondhu.app.ui.labelRes
 import com.hisabbondhu.app.ui.money
 import com.hisabbondhu.app.ui.nav.Routes
@@ -160,7 +160,7 @@ fun ReportsScreen(nav: NavHostController) {
                     SectionCard(title = stringResource(R.string.expense_breakdown)) {
                         val max = ui.expenses.maxOf { it.amount }.coerceAtLeast(1)
                         ui.expenses.forEach { e ->
-                            LabelValue(stringResource(expenseCategoryRes(e.category)), money(e.amount))
+                            LabelValue(categoryLabel(e.category), money(e.amount))
                             LinearProgressIndicator(
                                 progress = { e.amount.toFloat() / max },
                                 modifier = Modifier.fillMaxWidth().height(6.dp),

@@ -6,6 +6,7 @@ import com.hisabbondhu.app.data.local.TxRow
 import com.hisabbondhu.app.data.prefs.SettingsStore
 import com.hisabbondhu.app.data.remote.Network
 import com.hisabbondhu.app.data.repo.AuthRepository
+import com.hisabbondhu.app.data.repo.BookRepository
 import com.hisabbondhu.app.data.repo.LedgerRepository
 import com.hisabbondhu.app.data.repo.ReferralRepository
 import com.hisabbondhu.app.data.repo.SyncEngine
@@ -33,6 +34,7 @@ class AppContainer(app: Application) {
     private var loggedIn = false
 
     val ledger = LedgerRepository(db, settings) { if (loggedIn) scheduler.requestSync() }
+    val book = BookRepository(settings) { if (loggedIn) scheduler.requestSync() }
     val syncEngine = SyncEngine(db, settings, network)
     val auth = AuthRepository(db, settings, network, scheduler, syncEngine)
     val referral = ReferralRepository(network, settings)

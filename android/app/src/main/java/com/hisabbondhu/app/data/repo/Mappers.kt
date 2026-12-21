@@ -9,6 +9,7 @@ import com.hisabbondhu.app.data.remote.dto.BusinessDto
 import com.hisabbondhu.app.data.remote.dto.PartyDto
 import com.hisabbondhu.app.data.remote.dto.ProductDto
 import com.hisabbondhu.app.data.remote.dto.TxDto
+import com.hisabbondhu.app.domain.BookKind
 import com.hisabbondhu.app.domain.PartyType
 import com.hisabbondhu.app.domain.PayMethod
 import com.hisabbondhu.app.domain.SyncState
@@ -17,12 +18,12 @@ import com.hisabbondhu.app.domain.TxType
 fun BusinessProfile.toDto() = BusinessDto(
     id = id, name = name.take(Limits.NAME), ownerName = ownerName.take(Limits.NAME), phone = phone.take(Limits.PHONE),
     address = address.take(Limits.ADDRESS),
-    businessType = type, openingCashPaisa = openingCashPaisa, updatedAt = updatedAt,
+    businessType = type, openingCashPaisa = openingCashPaisa, kind = kind, config = config, updatedAt = updatedAt,
 )
 
 fun BusinessDto.toProfile() = BusinessProfile(
     id = id, name = name, ownerName = ownerName, phone = phone, address = address,
-    type = businessType, openingCashPaisa = openingCashPaisa, updatedAt = updatedAt,
+    type = businessType, openingCashPaisa = openingCashPaisa, updatedAt = updatedAt, kind = kind ?: BookKind.SHOP.key, config = config,
 )
 
 fun PartyEntity.toDto() = PartyDto(
@@ -61,7 +62,7 @@ fun TxEntity.toDto() = TxDto(
     ratePaisa = ratePaisa, unitCostPaisa = unitCostPaisa, discountPaisa = discountPaisa,
     totalPaisa = totalPaisa, paidPaisa = paidPaisa, method = method.name, category = category,
     note = note?.take(Limits.TX_NOTE), occurredAt = occurredAt, createdAt = createdAt, deviceId = deviceId,
-    reversalOf = reversalOf, memoId = memoId,
+    reversalOf = reversalOf, memoId = memoId, member = member,
 )
 
 fun TxDto.toEntityOrNull(): TxEntity? {
@@ -72,6 +73,6 @@ fun TxDto.toEntityOrNull(): TxEntity? {
         ratePaisa = ratePaisa, unitCostPaisa = unitCostPaisa, discountPaisa = discountPaisa,
         totalPaisa = totalPaisa, paidPaisa = paidPaisa, method = m, category = category, note = note,
         occurredAt = occurredAt, createdAt = createdAt, deviceId = deviceId, reversalOf = reversalOf,
-        syncState = SyncState.SYNCED, memoId = memoId,
+        syncState = SyncState.SYNCED, memoId = memoId, member = member,
     )
 }

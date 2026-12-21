@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CardGiftcard
+import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.Chat
 import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.DeleteForever
@@ -59,6 +60,7 @@ import com.hisabbondhu.app.BuildConfig
 import com.hisabbondhu.app.R
 import com.hisabbondhu.app.sync.Notifications
 import com.hisabbondhu.app.ui.LocalBengali
+import com.hisabbondhu.app.ui.LocalBook
 import com.hisabbondhu.app.ui.appContainer
 import com.hisabbondhu.app.ui.businessTypeRes
 import com.hisabbondhu.app.ui.components.AppTopBar
@@ -78,6 +80,7 @@ fun MoreScreen(nav: NavHostController) {
     val business by container.settings.business.collectAsStateWithLifecycle<com.hisabbondhu.app.data.prefs.BusinessProfile?>(initialValue = null)
     val auth by container.settings.auth.collectAsStateWithLifecycle<com.hisabbondhu.app.data.prefs.AuthState?>(initialValue = null)
     val reminders by container.settings.remindersEnabled.collectAsStateWithLifecycle(initialValue = true)
+    val book = LocalBook.current
     var showLanguage by remember { mutableStateOf(false) }
     val bengali = LocalBengali.current
     val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -97,7 +100,7 @@ fun MoreScreen(nav: NavHostController) {
                             Text(business?.name.orEmpty(), style = MaterialTheme.typography.titleMedium)
                             val sub = listOfNotNull(
                                 business?.ownerName?.takeIf { it.isNotBlank() },
-                                business?.type?.let { stringResource(businessTypeRes(it)) },
+                                if (book.personal) stringResource(R.string.kind_personal) else business?.type?.let { stringResource(businessTypeRes(it)) },
                             ).joinToString(" • ")
                             Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -129,8 +132,15 @@ fun MoreScreen(nav: NavHostController) {
                     NavRow(Icons.Rounded.Language, stringResource(R.string.language), if (bengali) "বাংলা" else "English") { showLanguage = true }
                     RowDivider()
                     NavRow(
+                        Icons.Rounded.Category,
+                        stringResource(if (book.personal) R.string.lists_title else R.string.lists_title_shop),
+                        stringResource(R.string.lists_desc),
+                        tag = "nav_lists",
+                    ) { nav.navigate(Routes.LISTS) }
+                    RowDivider()
+                    NavRow(
                         Icons.Rounded.Notifications,
-                        stringResource(R.string.due_reminders),
+                        stringResource(if (book.personal) R.string.due_reminders_personal else R.string.due_reminders),
                         stringResource(R.string.due_reminders_desc),
                         trailing = {
                             Switch(checked = reminders, onCheckedChange = { on ->
@@ -174,8 +184,8 @@ fun MoreScreen(nav: NavHostController) {
                         }
                     }
                     RowDivider()
-                    NavRow(Icons.Rounded.Share, stringResource(R.string.share_app)) {
-                        Share.text(context, context.getString(R.string.share_app_text, Share.PLAY_URL))
+                    NavRow(Icons.Rounded.Share, stringResource(if (book.personal) R.string.share_app_personal else R.string.share_app)) {
+                        Share.text(context, context.getString(if (book.personal) R.string.share_app_text_personal else R.string.share_app_text, Share.PLAY_URL))
                     }
                     RowDivider()
                     NavRow(Icons.Rounded.Info, stringResource(R.string.app_version), BuildConfig.VERSION_NAME, trailing = {}) {
