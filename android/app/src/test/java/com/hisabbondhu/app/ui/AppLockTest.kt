@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -73,7 +74,10 @@ class AppLockTest {
         val lock = AppLock(c.settings, uptime = { clock }, now = { clock })
         lock.setPin("2580")
         val stored = c.settings.lock.first().pin!!
-        assertFalse("2580" in stored)
+        // Only a salt and a hash, and another salt each time. (Not "does not contain 2580": random hex sometimes does.)
+        assertTrue(stored, stored.matches(Regex("[0-9a-f]{32}:[0-9a-f]{40}")))
+        lock.setPin("2580")
+        assertNotEquals(stored, c.settings.lock.first().pin)
         assertEquals(Result.Right, lock.check("2580"))
         assertEquals((4 downTo 1).map { Result.Wrong(it) }, List(4) { lock.check("1111") })
         assertEquals(Result.Wait(30), lock.check("1111"))

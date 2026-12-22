@@ -31,7 +31,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,9 +48,10 @@ import kotlinx.coroutines.launch
 
 /** First screen: bilingual on purpose, because the app language is not chosen yet. */
 @Composable
-fun LanguageScreen() {
+fun LanguageScreen(
+    applyLanguage: (String) -> Unit = { AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(it)) },
+) {
     val container = appContainer()
-    val scope = rememberCoroutineScope()
     var selected by rememberSaveable { mutableStateOf("bn") }
     val bn = selected == "bn"
 
@@ -93,10 +93,9 @@ fun LanguageScreen() {
             Spacer(Modifier.height(28.dp))
             Button(
                 onClick = {
-                    scope.launch {
-                        container.settings.setLanguageChosen()
-                        AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(selected))
-                    }
+                    // Not in this screen's scope: it goes away as soon as the choice is saved, or the activity is recreated.
+                    applyLanguage(selected)
+                    container.appScope.launch { container.settings.setLanguageChosen() }
                 },
                 modifier = Modifier.fillMaxWidth().height(54.dp).testTag("lang_start"),
             ) {
