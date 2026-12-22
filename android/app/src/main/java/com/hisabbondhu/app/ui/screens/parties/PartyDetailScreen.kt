@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Sms
+import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
@@ -76,6 +77,7 @@ import com.hisabbondhu.app.ui.components.AppTopBar
 import com.hisabbondhu.app.ui.components.ConfirmDialog
 import com.hisabbondhu.app.ui.components.EmptyState
 import com.hisabbondhu.app.ui.components.NameAvatar
+import com.hisabbondhu.app.ui.components.NavRow
 import com.hisabbondhu.app.ui.components.SectionCard
 import com.hisabbondhu.app.ui.date
 import com.hisabbondhu.app.ui.money
@@ -239,6 +241,13 @@ fun PartyDetailScreen(nav: NavHostController) {
                                 Share.file(context, file, "application/pdf", context.getString(R.string.pdf_statement_title))
                             }
                         }
+                    }
+                }
+            }
+            item {
+                SectionCard(Modifier.padding(horizontal = 16.dp).padding(bottom = 12.dp), contentPadding = PaddingValues(vertical = 8.dp)) {
+                    NavRow(Icons.Rounded.Visibility, stringResource(R.string.share_ledger_title), stringResource(R.string.share_ledger_desc), tag = "share_ledger") {
+                        nav.navigate(Routes.shareLedger(party.id))
                     }
                 }
             }

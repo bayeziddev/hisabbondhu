@@ -14,12 +14,18 @@ import kotlin.coroutines.resume
  * Organic installs carry "utm_source=google-play&utm_medium=organic" and give null.
  */
 object InstallReferrer {
-    private val CODE = Regex("(?:^|&)ref=([A-Za-z0-9-]{4,12})(?:&|$)")
+    private const val CODE = "=([A-Za-z0-9-]{4,12})(?:&|$)"
 
-    fun parse(referrer: String?): String? {
+    /** The invitation to a mess: &referrer=mess%3DCODE. */
+    fun parseMess(referrer: String?): String? = parse(referrer, "mess")
+
+    /** A shop that shares an account: &referrer=khata%3DCODE. */
+    fun parseKhata(referrer: String?): String? = parse(referrer, "khata")
+
+    fun parse(referrer: String?, key: String = "ref"): String? {
         if (referrer.isNullOrBlank()) return null
         val decoded = runCatching { URLDecoder.decode(referrer, "UTF-8") }.getOrDefault(referrer)
-        return CODE.find(decoded)?.groupValues?.get(1)?.replace("-", "")?.uppercase()
+        return Regex("(?:^|&)$key$CODE").find(decoded)?.groupValues?.get(1)?.replace("-", "")?.uppercase()
     }
 
     /** The raw referrer string, or null (not installed from Play, service missing, or timeout). */

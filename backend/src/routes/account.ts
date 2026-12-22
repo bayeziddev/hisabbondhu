@@ -54,8 +54,10 @@ accountRoutes.get('/export', async (c) => {
   const joined = await db.prepare(`SELECT b.name AS mess, m.role, m.created_at, p.name, p.phone, p.extra FROM business_members m
       JOIN businesses b ON b.id = m.business_id LEFT JOIN parties p ON p.business_id = m.business_id AND p.id = m.party_id
       WHERE m.user_id = ? AND m.role != 'owner'`).bind(userId).all();
+  const shared = await db.prepare(`SELECT b.name AS book, s.joined_at FROM ledger_shares s JOIN businesses b ON b.id = s.business_id WHERE s.user_id = ?`)
+    .bind(userId).all();
   c.header('content-disposition', 'attachment; filename="hisabbondhu-export.json"');
-  return c.json({ format: 'hisabbondhu-export', version: 1, exported_at: now(), user, referral, data: out, member_of: joined.results });
+  return c.json({ format: 'hisabbondhu-export', version: 1, exported_at: now(), user, referral, data: out, member_of: joined.results, connected_ledgers: shared.results });
 });
 
 /** Complete / update the profile. Name and Bangladeshi mobile number are required for every account. */
@@ -136,6 +138,7 @@ export async function deleteUserEverything(
   await deleteBusinesses(env, ids, [
     forgetMember(db, userId),
     db.prepare('DELETE FROM mess_requests WHERE user_id = ?').bind(userId),
+    db.prepare('DELETE FROM ledger_shares WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM business_members WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM otp_codes WHERE target = ? OR target = ?').bind(user.email, user.phone ?? ''),

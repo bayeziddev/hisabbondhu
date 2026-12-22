@@ -23,7 +23,8 @@ APP, ACCOUNT, DEV_COMMS, SECURITY, MARKETING, ANALYTICS = (
 )
 # data type -> (category question, required?, collection purposes). Nothing is shared with third parties.
 # Mess/group ledgers are shown only to the group's approved members, who joined on purpose: a user-initiated
-# transfer the user expects, which Play does not count as "sharing".
+# transfer the user expects, which Play does not count as "sharing". The same goes for a connected ledger: the shop
+# sends the code, and the customer is told before entering it that the shop will see their name and mobile number.
 TYPES = {
     "PSL_NAME":         ("PSL_DATA_TYPES_PERSONAL", True,  [APP, ACCOUNT, DEV_COMMS, MARKETING]),
     "PSL_EMAIL":        ("PSL_DATA_TYPES_PERSONAL", True,  [APP, ACCOUNT, DEV_COMMS, SECURITY, MARKETING]),
@@ -33,6 +34,7 @@ TYPES = {
     "PSL_OTHER":        ("PSL_DATA_TYPES_FINANCIAL", True, [APP]),          # shop, personal and mess ledger records
     "PSL_CONTACTS":     ("PSL_DATA_TYPES_CONTACTS", False, [APP]),           # customers, suppliers, shops, lend/borrow people, mess members
     "PSL_OTHER_APP_ACTIVITY": ("PSL_DATA_TYPES_APP_ACTIVITY", False, [APP, SECURITY]),  # referral codes, Hisab points, mess join requests
+    "PSL_USER_GENERATED_CONTENT": ("PSL_DATA_TYPES_APP_ACTIVITY", False, [APP]),       # mess notices and shopping list
     "PSL_USER_INTERACTION": ("PSL_DATA_TYPES_APP_ACTIVITY", False, [ANALYTICS]),       # usage totals, can be turned off
     "PSL_CRASH_LOGS":   ("PSL_DATA_TYPES_APP_PERFORMANCE", False, [ANALYTICS]),       # crash reports, same switch
     "PSL_OTHER_MESSAGES": ("PSL_DATA_TYPES_EMAIL_AND_TEXT", False, [DEV_COMMS]),  # contact-form messages

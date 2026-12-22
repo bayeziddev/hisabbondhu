@@ -8,7 +8,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -89,7 +88,6 @@ class PersonalBookScreenTest {
 
     @Test fun setupAsksWhichBook() {
         show { BusinessSetupScreen() }
-        compose.onNodeWithTag("kind_mess").assertIsNotEnabled()
         compose.onNodeWithText("মালিকের নাম", substring = true).assertExists()
         shot("setup-shop")
         compose.onNodeWithTag("kind_personal").performClick()
@@ -205,8 +203,9 @@ class PersonalBookScreenTest {
         shot("report-2")
 
         compose.onNodeWithTag("tab_more").performClick()
-        compose.waitUntilAtLeastOneExists(hasTestTag("nav_lists"), 5_000)
+        compose.waitUntilAtLeastOneExists(hasTestTag("nav_shared"), 5_000)
         shot("more")
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasTestTag("nav_lists"))
         compose.onNodeWithTag("nav_lists").performClick()
         waitFor("খাত ও পরিবার")
         shot("lists")

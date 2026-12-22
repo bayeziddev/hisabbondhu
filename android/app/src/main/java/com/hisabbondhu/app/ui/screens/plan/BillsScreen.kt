@@ -75,6 +75,7 @@ import com.hisabbondhu.app.ui.money
 import com.hisabbondhu.app.ui.nav.Routes
 import com.hisabbondhu.app.ui.num
 import com.hisabbondhu.app.ui.screens.lists.ChoiceChips
+import com.hisabbondhu.app.ui.screens.mess.SplitPicker
 import com.hisabbondhu.app.ui.theme.LocalMoneyColors
 import java.time.LocalDate
 import java.util.UUID
@@ -95,11 +96,13 @@ fun BillsScreen(nav: NavHostController) {
     val repo = appContainer().book
     val scope = rememberCoroutineScope()
     var skipping by remember { mutableStateOf<BillItem?>(null) }
+    // In a mess the others only see what is coming.
+    val owner = LocalBook.current.owner
 
     Scaffold(
         topBar = { AppTopBar(stringResource(R.string.bills_title), onBack = { nav.popBackStack() }) },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
+            if (owner) ExtendedFloatingActionButton(
                 onClick = { nav.navigate(Routes.billEdit()) },
                 icon = { Icon(Icons.Rounded.Add, null) },
                 text = { Text(stringResource(R.string.bill_add)) },
@@ -119,11 +122,11 @@ fun BillsScreen(nav: NavHostController) {
                 SectionCard {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         BillLine(bill, today, Modifier.weight(1f))
-                        IconButton(onClick = { nav.navigate(Routes.billEdit(bill.id)) }) {
+                        if (owner) IconButton(onClick = { nav.navigate(Routes.billEdit(bill.id)) }) {
                             Icon(Icons.Rounded.Edit, stringResource(R.string.edit) + ": " + bill.name)
                         }
                     }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    if (owner) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         TextButton(onClick = { skipping = bill }) { Text(stringResource(R.string.bill_skip)) }
                         Spacer(Modifier.width(8.dp))
                         Button(onClick = { nav.navigate(Routes.txNew(TxType.EXPENSE, billId = bill.id)) }) { Text(stringResource(R.string.bill_pay)) }
@@ -174,7 +177,8 @@ private fun BillLine(bill: BillItem, today: LocalDate, modifier: Modifier = Modi
 @Composable
 fun BillsDueCard(nav: NavHostController) {
     val today = rememberToday()
-    val due = LocalBook.current.config.bills.filter { it.daysLeft(today) <= 3 }.sortedBy { it.dueDate }
+    val book = LocalBook.current
+    val due = book.config.bills.filter { it.daysLeft(today) <= 3 }.sortedBy { it.dueDate }
     if (due.isEmpty()) return
     SectionCard(
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).testTag("home_bills"),
@@ -184,7 +188,7 @@ fun BillsDueCard(nav: NavHostController) {
         due.take(3).forEach { bill ->
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 BillLine(bill, today, Modifier.weight(1f))
-                Button(
+                if (book.owner) Button(
                     onClick = { nav.navigate(Routes.txNew(TxType.EXPENSE, billId = bill.id)) },
                     modifier = Modifier.testTag("pay_bill"),
                 ) { Text(stringResource(R.string.bill_pay)) }
@@ -198,13 +202,15 @@ fun BillEditScreen(nav: NavHostController, id: String?) {
     val book = LocalBook.current
     val old = remember { book.config.bills.firstOrNull { it.id == id } }
     val today = rememberToday()
-    val repo = appContainer().book
+    val container = appContainer()
+    val repo = container.book
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var name by rememberSaveable { mutableStateOf(old?.name.orEmpty()) }
     var amount by rememberSaveable { mutableStateOf(old?.amountPaisa?.takeIf { it > 0 }?.let(Money::toInput).orEmpty()) }
     var day by rememberSaveable { mutableStateOf(old?.day?.toString().orEmpty()) }
     var category by rememberSaveable { mutableStateOf(old?.category ?: BookConfig.OTHER) }
+    var split by rememberSaveable { mutableStateOf(old?.split) }
     var tried by rememberSaveable { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var full by remember { mutableStateOf(false) }
@@ -234,6 +240,7 @@ fun BillEditScreen(nav: NavHostController, id: String?) {
                 category = category,
                 day = dayNumber,
                 next = next,
+                split = split,
             )
             full = !repo.saveBill(bill)
             saving = false
@@ -264,7 +271,7 @@ fun BillEditScreen(nav: NavHostController, id: String?) {
                 value = name,
                 onValueChange = { name = it.take(BookConfig.MAX_NAME) },
                 label = { Text(stringResource(R.string.bill_name)) },
-                placeholder = { Text(stringResource(if (book.personal) R.string.bill_name_hint else R.string.bill_name_hint_shop)) },
+                placeholder = { Text(stringResource(if (!book.shop) R.string.bill_name_hint else R.string.bill_name_hint_shop)) },
                 isError = tried && name.isBlank(),
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
@@ -289,7 +296,11 @@ fun BillEditScreen(nav: NavHostController, id: String?) {
                 modifier = Modifier.fillMaxWidth().testTag("bill_day"),
             )
             Text(stringResource(R.string.category), style = MaterialTheme.typography.titleSmall)
-            ChoiceChips(BookList.EXPENSE, category) { category = it ?: BookConfig.OTHER }
+            ChoiceChips(BookList.EXPENSE, category) { category = it ?: BookConfig.OTHER; split = null }
+            if (book.mess) {
+                val mess by remember { container.mess.view }.collectAsStateWithLifecycle(initialValue = null)
+                mess?.let { SplitPicker(it, category, split) { chosen -> split = chosen } }
+            }
             if (full) Text(stringResource(R.string.bill_too_many), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             Button(onClick = ::save, enabled = !saving, modifier = Modifier.fillMaxWidth().height(54.dp)) {
                 Text(stringResource(R.string.save), style = MaterialTheme.typography.titleMedium)

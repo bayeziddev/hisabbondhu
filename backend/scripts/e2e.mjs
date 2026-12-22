@@ -318,6 +318,68 @@ check('mess: guessing codes is stopped', lastTry.status === 429 && lastTry.json.
 ip = null;
 }
 
+{
+// Connected ledger: the shop makes a code for one customer; the customer sees only their own account.
+const shop = await signup('shop', 'dev-khata-shop');
+const karim = await signup('karim', 'dev-khata-karim');
+const other = await signup('other', 'dev-khata-other');
+await call('PUT', '/v1/account/profile', { name: 'করিম', phone: '01812345679' }, karim);
+ip = '192.0.2.9';
+const book = uuid(), cust = uuid(), second = uuid(), item = uuid();
+const dev = 'dev-khata-shop';
+await call('POST', '/v1/businesses/link', { id: book, name: 'মা স্টোর', phone: '01711111111', updated_at: t0 }, shop);
+const party = (id, name, opening) => ({ id, type: 'CUSTOMER', name, note: 'গোপন', opening_balance_paisa: opening, created_at: t0, updated_at: t0, device_id: dev });
+const tx = (o) => ({ id: uuid(), party_id: cust, occurred_at: t0, created_at: t0, device_id: dev, ...o });
+const wrongSale = tx({ type: 'SALE', total_paisa: 9900, paid_paisa: 0 });
+const pushed = await call('POST', `/v1/businesses/${book}/sync/push`, { device_id: dev,
+  parties: [party(cust, 'করিম (বাকি দেয় না)', 10000), party(second, 'সালাম', 777)],
+  products: [{ id: item, name: 'চাল', unit: 'kg', sale_price_paisa: 6000, purchase_price_paisa: 5000, created_at: t0, updated_at: t0, device_id: dev }],
+  transactions: [
+    tx({ type: 'SALE', product_id: item, qty_milli: 5000, rate_paisa: 6000, unit_cost_paisa: 5000, total_paisa: 30000, paid_paisa: 5000, note: 'গোপন', occurred_at: t0 - 2 }),
+    tx({ type: 'PAYMENT_IN', total_paisa: 12000, paid_paisa: 12000, occurred_at: t0 - 1 }),
+    wrongSale, { ...wrongSale, id: uuid(), total_paisa: -9900, reversal_of: wrongSale.id },
+    tx({ type: 'SALE', party_id: second, total_paisa: 55500, paid_paisa: 0 }),
+  ] }, shop);
+check('khata: shop has its book', pushed.json.accepted?.transactions === 5, pushed);
+const at = `/v1/shared/party/${book}/${cust}`;
+check('khata: not shared at first', (await call('GET', at, null, shop)).json.id === null);
+check('khata: only the owner shares', (await call('PUT', at, {}, karim)).json.error === 'party_not_found');
+const first = await call('PUT', at, {}, shop);
+const made = await call('PUT', at, {}, shop);
+check('khata: code and link', /^[A-Z2-9]{6}$/.test(made.json?.code) && made.json.share_url.endsWith(`referrer=khata%3D${made.json.code}`), made);
+check('khata: old code stops working', (await call('POST', '/v1/shared/join', { code: first.json.code }, karim)).json.error === 'code_not_found');
+check('khata: not my own', (await call('POST', '/v1/shared/join', { code: made.json.code }, shop)).json.error === 'own_ledger');
+const joined = await call('POST', '/v1/shared/join', { code: made.json.code.toLowerCase() }, karim);
+check('khata: customer agrees with the code', joined.status === 200 && joined.json.name === 'মা স্টোর', joined);
+check('khata: a code works once', (await call('POST', '/v1/shared/join', { code: made.json.code }, other)).json.error === 'code_not_found');
+const who = await call('GET', at, null, shop);
+check('khata: the shop sees who', who.json.name === 'করিম' && who.json.code === null && who.json.joined_at > 0, who);
+check('khata: no new code while connected', (await call('PUT', at, {}, shop)).json.error === 'already_shared');
+const list = await call('GET', '/v1/shared', null, karim);
+check('khata: balance with opening, payment and cancelled entry', list.json.ledgers?.length === 1 && list.json.ledgers[0].balance_paisa === 23000, list);
+const mine = await call('GET', `/v1/shared/${joined.json.id}`, null, karim);
+check('khata: own entries only', mine.json.entries?.length === 3 && mine.json.balance_paisa === 23000 && mine.json.entries.filter((e) => e.cancelled).length === 1
+  && mine.json.entries[2].product === 'চাল' && mine.json.entries[2].delta_paisa === 25000, mine);
+check('khata: notes, buying price and the shop\'s name for me stay private', !/গোপন|cost|rate|note|বাকি দেয়|সালাম/.test(JSON.stringify(mine.json)), mine);
+check('khata: the lines add up to the balance', mine.json.opening_paisa + mine.json.entries.filter((e) => !e.cancelled).reduce((n, e) => n + e.delta_paisa, 0) === 23000, mine);
+check('khata: nobody else reads it', (await call('GET', `/v1/shared/${joined.json.id}`, null, other)).status === 404 && (await call('GET', `/v1/shared/${joined.json.id}`, null, shop)).status === 404);
+await call('DELETE', `/v1/shared/${joined.json.id}`, null, other);
+check('khata: a stranger cannot end it', (await call('GET', '/v1/shared', null, karim)).json.ledgers.length === 1);
+check('khata: in the export', (await call('GET', '/v1/account/export', null, karim)).json.connected_ledgers?.[0]?.book === 'মা স্টোর');
+await call('DELETE', `/v1/shared/${joined.json.id}`, null, shop);
+check('khata: ended by the shop', (await call('GET', `/v1/shared/${joined.json.id}`, null, karim)).status === 404 && (await call('GET', at, null, shop)).json.id === null);
+const againCode = await call('PUT', at, {}, shop);
+await call('POST', '/v1/shared/join', { code: againCode.json.code }, karim);
+await call('DELETE', '/v1/account', null, karim);
+const freed = await call('GET', at, null, shop);
+check('khata: a deleted account sees nothing more', freed.json.id === null, freed);
+const third = await call('PUT', at, {}, shop);
+await call('POST', '/v1/shared/join', { code: third.json.code }, other);
+await call('DELETE', '/v1/account', null, shop);
+check('khata: gone with the shop', (await call('GET', '/v1/shared', null, other)).json.ledgers?.length === 0);
+ip = null;
+}
+
 // Refresh rotation. The phone may lose the response on a bad network and retry with the token it still has:
 // that must work until the new tokens are used, and must count as theft afterwards.
 const r1 = await call('POST', '/v1/auth/refresh', { refresh_token: refresh });

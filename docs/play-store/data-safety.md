@@ -12,7 +12,7 @@ The file was built from Google's own template (same 782 rows/IDs). Regenerate af
   that contains the referral screen**. A Data safety form may declare data an app can collect, but it must never miss data the app does collect.
 - **1.2.0 adds App interactions and Crash logs** (own server, `UsageStats`). Import the CSV again before rolling out 1.2.0.
 - Personal and mess ledgers do not add new data *types* (they are covered by Financial info and Contacts above); only the descriptions changed.
-  When the mess feature ships, re-check: if notices/chat-like text is added (M14), add **App activity → Other user-generated content**.
+  Mess notices and the shopping list are **App activity → Other user-generated content** (added in 1.2.0).
 
 ## What the file declares
 - Collects user data: **Yes** · Encrypted in transit: **Yes** · Account creation: **Username and other authentication** (email + one-time code)
@@ -35,6 +35,7 @@ The file was built from Google's own template (same 782 rows/IDs). Regenerate af
 | Financial info → Other financial info (shop ledger; personal income/expenses; mess meals, grocery, deposits, rent and bills) | Required | App functionality |
 | Contacts → Contacts (customers, suppliers, shops owed, people lent to/borrowed from, mess members — names and numbers the user types) | Optional | App functionality |
 | App activity → Other actions (referral code used, Hisab points history, mess join requests) | Optional | App functionality, Fraud prevention & security |
+| App activity → Other user-generated content (mess notices and shopping list) | Optional | App functionality |
 | App activity → App interactions (totals of used features, not linked to an account) | Optional (switch in More) | Analytics |
 | App info and performance → Crash logs (class names and line numbers) | Optional (same switch) | Analytics |
 | Messages → Other in-app messages (contact form) | Optional | Developer communications |

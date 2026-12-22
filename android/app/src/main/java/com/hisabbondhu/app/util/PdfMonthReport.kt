@@ -110,6 +110,6 @@ object PdfMonthReport {
         y += 14f
         y += text(s(R.string.personal_disclaimer), M, muted, full)
         y = H - 40f
-        text(s(R.string.pdf_footer), M, muted, full)
+        text(s(R.string.pdf_footer_plain), M, muted, full)
     }
 }

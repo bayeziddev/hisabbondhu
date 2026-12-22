@@ -4,12 +4,12 @@
 
 Contains everything in 1.1.0 below (1.1.0 was not published).
 
-**Order:** merge to `main` first and wait for the Backend workflow to finish (migrations 0006–0007), import the new
+**Order:** merge to `main` first and wait for the Backend workflow to finish (migration 0009; 0006–0008 are already there), import the new
 Data safety CSV in Play Console ([data-safety.md](data-safety.md)), then roll out the app.
 
 ## Release name (≤ 50, not shown to users)
 ```
-1.2.0 – Personal & family accounts
+1.2.0 – Mess, personal & family accounts
 ```
 (Tag the commit `v1.2.0` so the AAB's versionName is `1.2.0`.)
 
@@ -17,27 +17,25 @@ Data safety CSV in Play Console ([data-safety.md](data-safety.md)), then roll ou
 ```
 <bn-BD>
 নতুন আপডেট ১.২.০
-• নতুন: ব্যক্তিগত ও পরিবারের খাতা — আয়, খরচ, কার জন্য খরচ
-• কোন দোকানে কত বাকি আর ধার দেওয়া-নেওয়ার হিসাব
-• নিজের খাত যোগ করুন, মাসের রিপোর্ট ও PDF দেখুন
-• এক অ্যাকাউন্টে একাধিক খাতা — দোকান ও ব্যক্তিগত আলাদা
-• মাসিক বাজেট, আর ভাড়া/বিলের রিমাইন্ডার
-• PIN বা আঙুলের ছাপ দিয়ে অ্যাপ লক
-• দোকান: এক বিক্রিতে একাধিক পণ্য, কাস্টমারকে PDF রসিদ
-• দুর্বল ইন্টারনেটে নিজে থেকে লগআউট হওয়া ঠিক হয়েছে
-• Excel ফাইল, আর ব্যাকআপ ফাইল থেকে হিসাব ফেরত
+• নতুন: মেসের হিসাব — মিল, বাজার, জমা, মিল রেট, কে কত দেবে; সদস্যরা নিজের ফোনেই দেখবেন
+• নতুন: ব্যক্তিগত ও পরিবারের আয়-খরচ, দোকানের বাকি, ধার
+• এক অ্যাকাউন্টে একাধিক খাতা
+• মাসিক বাজেট, ভাড়া/বিলের রিমাইন্ডার, মাসের PDF রিপোর্ট
+• PIN বা আঙুলের ছাপ দিয়ে লক, হোম স্ক্রিন উইজেট
+• দোকান: এক বিক্রিতে একাধিক পণ্য, PDF রসিদ
+• Excel ফাইল, ব্যাকআপ থেকে হিসাব ফেরত
+• দুর্বল ইন্টারনেটে লগআউট হওয়া ঠিক হয়েছে
 </bn-BD>
 <en-US>
 Update 1.2.0
-• New: personal and family accounts – income, spending and who it was for
-• Track what you owe each shop, and money lent or borrowed
-• Add your own categories; monthly report with PDF
-• Several books in one account: shop and personal kept apart
-• Monthly budget, and reminders for rent and bills
-• Lock the app with a PIN or fingerprint
+• New: mess accounts – meals, bazar, deposits, meal rate and who owes what; members see it on their own phones
+• New: personal and family income and spending, shop dues, loans
+• Several books in one account
+• Monthly budget, rent and bill reminders, monthly PDF report
+• PIN or fingerprint lock, home screen widget
 • Shops: several products in one sale, PDF receipts
+• Excel export, restore from a backup file
 • Fixed being signed out on weak internet
-• Excel export, and restoring from a backup file
 </en-US>
 ```
 

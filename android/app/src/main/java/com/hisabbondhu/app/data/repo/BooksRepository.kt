@@ -7,6 +7,9 @@ import com.hisabbondhu.app.data.prefs.BusinessProfile
 import com.hisabbondhu.app.data.prefs.SettingsStore
 import com.hisabbondhu.app.data.remote.HisabApi
 import com.hisabbondhu.app.data.remote.apiErrorCode
+import com.hisabbondhu.app.data.remote.dto.CodeRequest
+import com.hisabbondhu.app.data.remote.dto.JoinRequestDto
+import com.hisabbondhu.app.domain.BookKind
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import retrofit2.HttpException
@@ -26,9 +29,26 @@ class BooksRepository(
 
     /** Makes a book and opens it. */
     suspend fun add(profile: BusinessProfile) = withContext(NonCancellable) {
-        settings.addBook(BookSlot(profile, BookSlot.fileFor(profile.id), Dates.now()), open = true)
+        val file = BookSlot.fileFor(profile.id)
+        // A mess gets its manager as the first member before anything can sync it.
+        settings.addBook(BookSlot(profile, file, Dates.now()), open = false)
+        if (profile.kind == BookKind.MESS.key) MessRepository.addManager(databases[file], settings, file, settings.currentAuth())
+        settings.switchTo(file)
         onLocalChange()
     }
+
+    /** Asks the manager of a mess to be let in; gives the name of the mess. */
+    suspend fun join(code: String): String {
+        val name = api.joinMess(CodeRequest(code)).name
+        settings.setMessWaiting(true)
+        settings.setMessFromInstall(null)
+        return name
+    }
+
+    /** Messes whose manager has not answered yet. */
+    suspend fun joinRequests(): List<JoinRequestDto> = api.myJoinRequests().requests
+
+    suspend fun cancelJoin(id: String) { api.removeJoinRequest(id) }
 
     /** Deletes a book here and on the server. Needs the internet unless the server never had it. */
     suspend fun delete(file: String) = withContext(NonCancellable) {

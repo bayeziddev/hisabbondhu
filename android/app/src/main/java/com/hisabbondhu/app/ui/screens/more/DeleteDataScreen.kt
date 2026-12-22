@@ -36,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -43,6 +44,7 @@ import androidx.navigation.NavHostController
 import com.hisabbondhu.app.BuildConfig
 import com.hisabbondhu.app.R
 import com.hisabbondhu.app.data.prefs.AuthState
+import com.hisabbondhu.app.domain.BookKind
 import com.hisabbondhu.app.ui.appContainer
 import com.hisabbondhu.app.ui.components.AppTopBar
 import com.hisabbondhu.app.ui.components.ConfirmDialog
@@ -58,6 +60,9 @@ fun DeleteDataScreen(nav: NavHostController) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val auth by container.settings.auth.collectAsStateWithLifecycle(initialValue = AuthState())
+    val books by container.settings.books.collectAsStateWithLifecycle(initialValue = emptyList())
+    // Whoever is the manager takes the whole mess along, for everybody in it.
+    val messes = books.filter { it.own && it.profile.kind == BookKind.MESS.key }.map { it.profile.name }
     var understood by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf(false) }
     var working by remember { mutableStateOf(false) }
@@ -76,6 +81,14 @@ fun DeleteDataScreen(nav: NavHostController) {
                     Bullet(stringResource(R.string.deleted_item_account))
                 }
                 Bullet(stringResource(R.string.deleted_item_backups))
+            }
+            if (messes.isNotEmpty()) {
+                SectionCard {
+                    Text(
+                        stringResource(R.string.delete_mess_warning, messes.joinToString(", ")),
+                        color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("delete_mess_warning"),
+                    )
+                }
             }
             Text(
                 stringResource(if (auth.loggedIn) R.string.delete_cloud_note else R.string.delete_local_note),

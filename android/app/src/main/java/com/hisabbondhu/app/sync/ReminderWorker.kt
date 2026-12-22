@@ -39,7 +39,11 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
             val kind = BookKind.of(slot.profile.kind)
             val from = NotifiedBook(index, slot.file, slot.profile.name.takeIf { books.size > 1 && !hideAmounts })
             val bills = BookConfig.parse(slot.profile.config).bills.filter { it.remindOn(today) }.sortedBy { it.dueDate }
-            if (bills.isNotEmpty()) Notifications.showBills(applicationContext, bills, hideAmounts, from)
+            if (bills.isNotEmpty() && slot.own) Notifications.showBills(applicationContext, bills, hideAmounts, from)
+            if (kind == BookKind.MESS) {
+                MessReminders.rent(applicationContext, container, slot, today, hideAmounts, from)
+                return@forEachIndexed // members have no date of their own to pay on
+            }
             val due = container.database(slot.file).dao().dueReminders(endOfToday).let { list ->
                 if (kind == BookKind.PERSONAL) list.filter { it.receivablePaisa != 0L }
                 else list.filter { it.party.type == PartyType.CUSTOMER && it.receivablePaisa > 0 }
@@ -124,6 +128,13 @@ object Notifications {
                 else bill.name
             },
         )
+    }
+
+    /** One line about a mess; [id] is 3–5. */
+    fun showMess(app: Context, id: Int, title: Int, text: String, from: NotifiedBook) {
+        if (!canNotify(app)) return
+        val context = localized(app)
+        show(context, 1000 + id + from.index * 10, from, context.getString(title), text)
     }
 
     private fun show(context: Context, id: Int, from: NotifiedBook, title: String, text: String) {

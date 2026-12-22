@@ -152,6 +152,9 @@ class SettingsStore(private val context: Context) : TokenStore {
         val referralFromInstall = stringPreferencesKey("referral_from_install")
         val referralRetry = stringPreferencesKey("referral_retry")
         val messFromInstall = stringPreferencesKey("mess_from_install")
+        val khataFromInstall = stringPreferencesKey("khata_from_install")
+        val messWaiting = booleanPreferencesKey("mess_waiting")
+        val noticesSeen = longPreferencesKey("notices_seen")
         val installReferrerChecked = booleanPreferencesKey("install_referrer_checked")
     }
 
@@ -477,6 +480,23 @@ class SettingsStore(private val context: Context) : TokenStore {
     suspend fun setMessFromInstall(code: String?) = context.dataStore.edit {
         if (code == null) it.remove(K.messFromInstall) else it[K.messFromInstall] = code
     }
+
+    /** Code for a connected ledger from an invitation link; forgotten once it is offered. */
+    val khataFromInstall: Flow<String?> = data.map { it[K.khataFromInstall] }.distinctUntilChanged()
+
+    suspend fun setKhataFromInstall(code: String?) = context.dataStore.edit {
+        if (code == null) it.remove(K.khataFromInstall) else it[K.khataFromInstall] = code
+    }
+
+    /** Asked to join a mess and not let in yet: every sync looks whether the mess is there now. */
+    /** Time of the newest mess notice this phone has told about. */
+    suspend fun noticesSeen(): Long = data.first()[K.noticesSeen] ?: 0
+
+    suspend fun setNoticesSeen(at: Long) = context.dataStore.edit { it[K.noticesSeen] = at }
+
+    suspend fun messWaiting(): Boolean = data.first()[K.messWaiting] ?: false
+
+    suspend fun setMessWaiting(waiting: Boolean) = context.dataStore.edit { it[K.messWaiting] = waiting }
 
     /** A code the user entered while offline; applied once the phone is online. */
     suspend fun referralRetry(): String? = data.first()[K.referralRetry]

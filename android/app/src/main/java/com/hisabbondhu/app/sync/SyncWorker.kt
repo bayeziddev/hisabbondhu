@@ -12,6 +12,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         return when (val outcome = container.syncEngine.syncOnce()) {
             SyncOutcome.Success -> {
                 runCatching { container.usage.sendIfDue() }
+                runCatching { MessReminders.newNotices(applicationContext, container) }
                 Result.success()
             }
             SyncOutcome.NotLoggedIn -> Result.success()

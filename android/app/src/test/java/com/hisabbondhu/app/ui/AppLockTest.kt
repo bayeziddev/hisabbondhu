@@ -10,6 +10,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -112,8 +114,9 @@ class AppLockTest {
         }
         waitTag("tab_more")
         compose.onNodeWithTag("tab_more").performClick()
-        waitTag("nav_lock")
-        compose.onNodeWithTag("nav_lock").performScrollTo().performClick()
+        waitTag("nav_shared")
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasTestTag("nav_lock"))
+        compose.onNodeWithTag("nav_lock").performClick()
         waitTag("lock_on")
         compose.onNodeWithTag("lock_on").performClick()
         pin("2580"); waitText("একই PIN আবার দিন"); pin("2581")

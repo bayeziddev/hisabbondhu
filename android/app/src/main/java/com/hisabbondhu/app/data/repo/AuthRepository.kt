@@ -27,6 +27,7 @@ class AuthRepository(
     private val network: Network,
     private val scheduler: SyncScheduler,
     private val syncEngine: SyncEngine,
+    private val onWipe: () -> Unit = {},
 ) {
     suspend fun requestOtp(email: String): OtpRequestResponse =
         network.api.requestOtp(OtpRequest(email.trim().lowercase()))
@@ -67,6 +68,7 @@ class AuthRepository(
                 settings.setOnboardingDone()
             }
             syncEngine.addMissing(remote)
+            if (settings.allBooks().isNotEmpty()) settings.setOnboardingDone() // somebody else's mess is a book too
             settings.allBooks().forEach { book -> settings.updateBook(book.file) { it.copy(cursors = SyncCursors()) } }
         }
         scheduler.schedulePeriodic() // a logout cancelled it
@@ -82,6 +84,10 @@ class AuthRepository(
     /** Creates the first book on the phone; the sync that follows gives it to the account (later if offline). */
     suspend fun createBusiness(profile: BusinessProfile) {
         settings.saveBusiness(profile, dirty = true)
+        if (profile.kind == BookKind.MESS.key) {
+            val file = settings.openFile()
+            MessRepository.addManager(databases[file], settings, file, settings.currentAuth())
+        }
         settings.setOnboardingDone()
         scheduler.requestSync(delaySeconds = 0)
     }
@@ -118,6 +124,7 @@ class AuthRepository(
             (settings.allBooks().map { it.file } + BookSlot.MAIN_FILE).distinct().forEach { databases.clear(it) }
             settings.clearAll(keepLanguage = true)
             network.onTokensChanged(null)
+            onWipe()
         }
     }
 }

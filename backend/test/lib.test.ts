@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { RECV_DELTA } from '../src/lib/shared';
 import { describe, expect, it } from 'vitest';
 import { randomOtp, safeEqual, sha256Hex, signJwt, verifyJwt } from '../src/lib/crypto';
 import { maskPhone, normalizeBdPhone } from '../src/lib/phone';
@@ -182,5 +184,14 @@ describe('refresh token rotation', () => {
     expect(provesDelivery(1_800_000_000, s)).toBe(true);
     expect(provesDelivery(1_799_999_999, s)).toBe(false);
     expect(provesDelivery(1_800_000_000, { ...s, prev_refresh_hash: null })).toBe(false);
+  });
+});
+
+describe('connected ledger', () => {
+  it('counts a balance with the same rule as the app', () => {
+    const dao = readFileSync(new URL('../../android/app/src/main/java/com/hisabbondhu/app/data/local/LedgerDao.kt', import.meta.url), 'utf8');
+    const app = /const val RECV_DELTA = ([\s\S]*?)\n\n/.exec(dao)![1].replace(/"\s*\+\s*"|"/g, '');
+    const plain = (sql: string) => sql.replace(/[A-Z](?=[a-z])/g, (l) => '_' + l.toLowerCase()).replace(/\s+/g, '');
+    expect(plain(RECV_DELTA)).toBe(plain(app));
   });
 });
