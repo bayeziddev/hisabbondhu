@@ -21,7 +21,7 @@ Data safety CSV in Play Console ([data-safety.md](data-safety.md)), then roll ou
 • নতুন: ব্যক্তিগত ও পরিবারের আয়-খরচ, দোকানের বাকি, ধার
 • এক অ্যাকাউন্টে একাধিক খাতা
 • মাসিক বাজেট, ভাড়া/বিলের রিমাইন্ডার, মাসের PDF রিপোর্ট
-• PIN বা আঙুলের ছাপ দিয়ে লক, হোম স্ক্রিন উইজেট
+• PIN বা আঙুলের ছাপ দিয়ে লক, হোম স্ক্রিন উইজেট, ট্যাবলেট লেআউট
 • দোকান: এক বিক্রিতে একাধিক পণ্য, PDF রসিদ
 • Excel ফাইল, ব্যাকআপ থেকে হিসাব ফেরত
 • দুর্বল ইন্টারনেটে লগআউট হওয়া ঠিক হয়েছে
@@ -32,7 +32,7 @@ Update 1.2.0
 • New: personal and family income and spending, shop dues, loans
 • Several books in one account
 • Monthly budget, rent and bill reminders, monthly PDF report
-• PIN or fingerprint lock, home screen widget
+• PIN or fingerprint lock, home screen widget, tablet layout
 • Shops: several products in one sale, PDF receipts
 • Excel export, restore from a backup file
 • Fixed being signed out on weak internet
