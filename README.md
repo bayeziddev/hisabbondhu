@@ -131,7 +131,7 @@ money lent or borrowed. Works with no internet and syncs automatically when onli
 | `ui/theme/` | Colours, typography, theme |
 | `util/` | `Share` (WhatsApp/SMS/email/Play links, **`PLAY_PACKAGE`**), `PdfStatement`, `PdfReceipt` (sale receipt), `PdfMonthReport` (personal month report), `MessPdf` / `MessText` (mess month as PDF, picture or message, for everyone or one member), `Review` (Play In-App Review + when to ask), `Exporter` (Excel, CSV, backup JSON), `Xlsx` (small .xlsx writer), `Messages` (reminder texts), `InstallReferrer`, `ReferralCode`, `Biometric` (fingerprint/face prompt) |
 
-Other Android folders: `app/src/test/` (JVM tests: rules, token refresh, and with Robolectric the real Room database + upgrades from version 1, sale screen, receipt, personal book screens and month PDF, budget and bills, bill reminder, several books and their sync, mess accounts, screens and sync (joining, roles, handing over), home screen widget, backup file and restore, Excel file, app lock, connected ledger from both sides), `app/schemas/` (exported Room schemas — commit every new version), `app/src/androidTest/` (`ScreenshotTour`, `GuideTour` UI tours + `DemoData`),
+Other Android folders: `app/src/test/` (JVM tests: rules, token refresh, and with Robolectric the real Room database + upgrades from version 1, sale screen, receipt, personal book screens and month PDF, budget and bills, bill reminder, several books and their sync, mess accounts, screens and sync (joining, roles, handing over), home screen widget, backup file and restore, Excel file, app lock, connected ledger from both sides, tablet layout), `app/schemas/` (exported Room schemas — commit every new version), `app/src/androidTest/` (`ScreenshotTour`, `GuideTour` UI tours + `DemoData`),
 `tools/` (`strings_source.py` + `gen_strings.py`, `screenshot-tour.sh`, `guide-tour.sh`), `gradle/libs.versions.toml` (dependency versions).
 
 ---
@@ -297,6 +297,9 @@ One file per book: `hisabbondhu.db` (the first) and `hisabbondhu-<book id>.db`. 
 ---
 
 ## Android app
+
+From 600 dp of width (tablets, phones on their side) `ui/nav/AppNav.kt` shows the tabs at the side (`SideTabs`) and keeps every screen in a
+centred column of at most 840 dp (600 dp before the first book; the meal sheet uses the full width). Screens need nothing of their own for this.
 
 ### Screens and routes
 | Route (`Routes`) | Screen file |

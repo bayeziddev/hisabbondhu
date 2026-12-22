@@ -1,5 +1,22 @@
 package com.hisabbondhu.app.ui.nav
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -197,12 +214,44 @@ fun LockedAppRoot(container: AppContainer, start: StartState, lock: LockSettings
 
 @Composable
 fun AppRoot(container: AppContainer, start: StartState) {
-    when (start) {
-        StartState.Language -> LanguageScreen()
-        StartState.Auth -> AuthScreen()
-        StartState.Profile -> ProfileScreen()
-        StartState.Setup -> BusinessSetupScreen()
-        StartState.Main -> MainNav()
+    if (start == StartState.Main) return MainNav()
+    CenteredColumn(FORM_WIDTH) {
+        when (start) {
+            StartState.Language -> LanguageScreen()
+            StartState.Auth -> AuthScreen()
+            StartState.Profile -> ProfileScreen()
+            else -> BusinessSetupScreen()
+        }
+    }
+}
+
+/** Tablets, and phones on their side: tabs at the side, and lines that do not run across the whole screen. */
+private const val WIDE_FROM_DP = 600
+private val CONTENT_WIDTH = 840.dp
+private val FORM_WIDTH = 600.dp
+
+/** Never wider than [max], in the middle. On a phone it is simply the screen. */
+@Composable
+private fun CenteredColumn(max: Dp, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentAlignment = Alignment.TopCenter) {
+        Box(Modifier.widthIn(max = max).fillMaxSize()) { content() }
+    }
+}
+
+@Composable
+private fun SideTabs(tabs: List<Tab>, route: String?, onSelect: (Tab) -> Unit) {
+    NavigationRail(Modifier.testTag("side_tabs"), containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+        Column(Modifier.fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)) {
+            tabs.forEach { tab ->
+                NavigationRailItem(
+                    selected = route == tab.route,
+                    modifier = Modifier.testTag("tab_${tab.route}"),
+                    onClick = { onSelect(tab) },
+                    icon = { Icon(tab.icon, contentDescription = null) },
+                    label = { Text(stringResource(tab.label)) },
+                )
+            }
+        }
     }
 }
 
@@ -276,10 +325,11 @@ private fun BookNav(book: Book) {
         }
     }
     val showBar = tabs.any { it.route == route }
+    val wide = LocalConfiguration.current.screenWidthDp >= WIDE_FROM_DP
 
     Scaffold(
         bottomBar = {
-            if (showBar) {
+            if (showBar && !wide) {
                 NavigationBar {
                     tabs.forEach { tab ->
                         NavigationBarItem(
@@ -295,72 +345,77 @@ private fun BookNav(book: Book) {
         },
     ) { padding ->
         val bottom = PaddingValues(bottom = padding.calculateBottomPadding())
-        NavHost(
-            navController = nav,
-            startDestination = Routes.HOME,
-            modifier = Modifier.padding(bottom).consumeWindowInsets(bottom),
-        ) {
-            composable(Routes.HOME) { if (book.mess) MessHomeScreen(nav) else if (book.personal) PersonalHomeScreen(nav) else HomeScreen(nav) }
-            composable(Routes.MEALS) { MealsScreen() }
-            composable(Routes.PARTIES) { if (book.mess) MembersScreen(nav) else PartiesScreen(nav) }
-            composable(Routes.PRODUCTS) { ProductsScreen(nav) }
-            composable(Routes.REPORTS) { if (book.mess) MessMonthScreen(nav) else if (book.personal) PersonalReportScreen(nav) else ReportsScreen(nav) }
-            composable(Routes.MORE) { MoreScreen(nav) }
+        Row(Modifier.fillMaxSize().padding(bottom).consumeWindowInsets(bottom)) {
+            if (showBar && wide) SideTabs(tabs, route) { nav.switchTab(it.route) }
+            // The month of a mess is a table: it gets all the room there is.
+            CenteredColumn(if (route == Routes.MEALS) Dp.Unspecified else CONTENT_WIDTH, Modifier.weight(1f)) {
+                NavHost(
+                    navController = nav,
+                    startDestination = Routes.HOME,
+                ) {
+                    composable(Routes.HOME) { if (book.mess) MessHomeScreen(nav) else if (book.personal) PersonalHomeScreen(nav) else HomeScreen(nav) }
+                    composable(Routes.MEALS) { MealsScreen() }
+                    composable(Routes.PARTIES) { if (book.mess) MembersScreen(nav) else PartiesScreen(nav) }
+                    composable(Routes.PRODUCTS) { ProductsScreen(nav) }
+                    composable(Routes.REPORTS) { if (book.mess) MessMonthScreen(nav) else if (book.personal) PersonalReportScreen(nav) else ReportsScreen(nav) }
+                    composable(Routes.MORE) { MoreScreen(nav) }
 
-            composable(Routes.PARTY, listOf(navArgument("id") { type = NavType.StringType })) {
-                if (book.mess) MemberScreen(nav, it.arguments?.getString("id").orEmpty()) else PartyDetailScreen(nav)
-            }
-            composable(
-                Routes.PARTY_EDIT,
-                listOf(
-                    navArgument("type") { type = NavType.StringType; defaultValue = PartyType.CUSTOMER.name },
-                    navArgument("id") { type = NavType.StringType; nullable = true; defaultValue = null },
-                ),
-            ) { if (book.mess) MemberEditScreen(nav, it.arguments?.getString("id")) else PartyEditScreen(nav) }
+                    composable(Routes.PARTY, listOf(navArgument("id") { type = NavType.StringType })) {
+                        if (book.mess) MemberScreen(nav, it.arguments?.getString("id").orEmpty()) else PartyDetailScreen(nav)
+                    }
+                    composable(
+                        Routes.PARTY_EDIT,
+                        listOf(
+                            navArgument("type") { type = NavType.StringType; defaultValue = PartyType.CUSTOMER.name },
+                            navArgument("id") { type = NavType.StringType; nullable = true; defaultValue = null },
+                        ),
+                    ) { if (book.mess) MemberEditScreen(nav, it.arguments?.getString("id")) else PartyEditScreen(nav) }
 
-            composable(Routes.PRODUCT, listOf(navArgument("id") { type = NavType.StringType })) { ProductDetailScreen(nav) }
-            composable(
-                Routes.PRODUCT_EDIT,
-                listOf(navArgument("id") { type = NavType.StringType; nullable = true; defaultValue = null }),
-            ) { ProductEditScreen(nav) }
+                    composable(Routes.PRODUCT, listOf(navArgument("id") { type = NavType.StringType })) { ProductDetailScreen(nav) }
+                    composable(
+                        Routes.PRODUCT_EDIT,
+                        listOf(navArgument("id") { type = NavType.StringType; nullable = true; defaultValue = null }),
+                    ) { ProductEditScreen(nav) }
 
-            composable(
-                Routes.TX_NEW,
-                listOf(
-                    navArgument("type") { type = NavType.StringType },
-                    navArgument("partyId") { type = NavType.StringType; nullable = true; defaultValue = null },
-                    navArgument("productId") { type = NavType.StringType; nullable = true; defaultValue = null },
-                    navArgument("billId") { type = NavType.StringType; nullable = true; defaultValue = null },
-                    navArgument("category") { type = NavType.StringType; nullable = true; defaultValue = null },
-                ),
-            ) { if (book.mess) MessEntryScreen(nav) else TxEntryScreen(nav) }
-            composable(Routes.TX, listOf(navArgument("id") { type = NavType.StringType })) { TxDetailScreen(nav) }
-            composable(Routes.TRANSACTIONS) { TransactionsScreen(nav) }
+                    composable(
+                        Routes.TX_NEW,
+                        listOf(
+                            navArgument("type") { type = NavType.StringType },
+                            navArgument("partyId") { type = NavType.StringType; nullable = true; defaultValue = null },
+                            navArgument("productId") { type = NavType.StringType; nullable = true; defaultValue = null },
+                            navArgument("billId") { type = NavType.StringType; nullable = true; defaultValue = null },
+                            navArgument("category") { type = NavType.StringType; nullable = true; defaultValue = null },
+                        ),
+                    ) { if (book.mess) MessEntryScreen(nav) else TxEntryScreen(nav) }
+                    composable(Routes.TX, listOf(navArgument("id") { type = NavType.StringType })) { TxDetailScreen(nav) }
+                    composable(Routes.TRANSACTIONS) { TransactionsScreen(nav) }
 
-            composable(Routes.BUSINESS) { BusinessSetupScreen(editMode = true, onDone = { nav.popBackStack() }) }
-            composable(Routes.BOOK_NEW, listOf(navArgument("join") { type = NavType.BoolType; defaultValue = false })) {
-                BusinessSetupScreen(newBook = true, joinMess = it.arguments?.getBoolean("join") == true, onDone = { nav.popBackStack() })
-            }
-            composable(Routes.MESS_RULES) { MessRulesScreen(nav) }
-            composable(Routes.MESS_BOARD) { MessBoardScreen(nav) }
-            composable(Routes.SHARED) { SharedLedgersScreen(nav) }
-            composable(Routes.SHARED_LEDGER) { SharedLedgerScreen(nav) }
-            composable(Routes.SHARE_LEDGER) { ShareLedgerScreen(nav) }
-            composable(Routes.LISTS) { ListsScreen(nav) }
-            composable(Routes.BUDGET) { BudgetScreen(nav) }
-            composable(Routes.BILLS) { BillsScreen(nav) }
-            composable(
-                Routes.BILL_EDIT,
-                listOf(navArgument("id") { type = NavType.StringType; nullable = true; defaultValue = null }),
-            ) { BillEditScreen(nav, it.arguments?.getString("id")) }
-            composable(Routes.APP_LOCK) { AppLockScreen(nav) }
-            composable(Routes.ACCOUNT) { AccountScreen(nav) }
-            composable(Routes.PROFILE) { ProfileScreen(editMode = true, onDone = { nav.popBackStack() }) }
-            composable(Routes.CONTACT) { ContactScreen(nav) }
-            composable(Routes.REFERRAL) { ReferralScreen(nav) }
-            composable(Routes.DELETE) { DeleteDataScreen(nav) }
-            composable(Routes.LEGAL, listOf(navArgument("page") { type = NavType.StringType })) {
-                LegalScreen(nav, it.arguments?.getString("page") ?: "privacy")
+                    composable(Routes.BUSINESS) { BusinessSetupScreen(editMode = true, onDone = { nav.popBackStack() }) }
+                    composable(Routes.BOOK_NEW, listOf(navArgument("join") { type = NavType.BoolType; defaultValue = false })) {
+                        BusinessSetupScreen(newBook = true, joinMess = it.arguments?.getBoolean("join") == true, onDone = { nav.popBackStack() })
+                    }
+                    composable(Routes.MESS_RULES) { MessRulesScreen(nav) }
+                    composable(Routes.MESS_BOARD) { MessBoardScreen(nav) }
+                    composable(Routes.SHARED) { SharedLedgersScreen(nav) }
+                    composable(Routes.SHARED_LEDGER) { SharedLedgerScreen(nav) }
+                    composable(Routes.SHARE_LEDGER) { ShareLedgerScreen(nav) }
+                    composable(Routes.LISTS) { ListsScreen(nav) }
+                    composable(Routes.BUDGET) { BudgetScreen(nav) }
+                    composable(Routes.BILLS) { BillsScreen(nav) }
+                    composable(
+                        Routes.BILL_EDIT,
+                        listOf(navArgument("id") { type = NavType.StringType; nullable = true; defaultValue = null }),
+                    ) { BillEditScreen(nav, it.arguments?.getString("id")) }
+                    composable(Routes.APP_LOCK) { AppLockScreen(nav) }
+                    composable(Routes.ACCOUNT) { AccountScreen(nav) }
+                    composable(Routes.PROFILE) { ProfileScreen(editMode = true, onDone = { nav.popBackStack() }) }
+                    composable(Routes.CONTACT) { ContactScreen(nav) }
+                    composable(Routes.REFERRAL) { ReferralScreen(nav) }
+                    composable(Routes.DELETE) { DeleteDataScreen(nav) }
+                    composable(Routes.LEGAL, listOf(navArgument("page") { type = NavType.StringType })) {
+                        LegalScreen(nav, it.arguments?.getString("page") ?: "privacy")
+                    }
+                }
             }
         }
     }
